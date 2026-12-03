@@ -12,27 +12,65 @@ class AlarmReceiver : BroadcastReceiver() {
         intent: Intent
     ) {
 
+        ScheduleManager.markTriggered(context)
+
         val prefs = context.getSharedPreferences(
             "birthday",
             Context.MODE_PRIVATE
         )
 
-        prefs.edit()
-            .remove("scheduledTime")
-            .putLong(
-                "lastTriggered",
-                System.currentTimeMillis()
-            )
-            .apply()
+        val celebrationTime = prefs.getLong(
+            "celebrationTime",
+            System.currentTimeMillis()
+        )
+
+        val countdownSeconds = prefs.getInt(
+            "countdownSeconds",
+            0
+        )
+
+        val quickTest = prefs.getBoolean(
+            "quickTest",
+            false
+        )
 
         val serviceIntent = Intent(
             context,
             SurpriseService::class.java
-        )
+        ).apply {
+
+            putExtra(
+                "celebrationTime",
+                celebrationTime
+            )
+
+            putExtra(
+                "countdownSeconds",
+                countdownSeconds
+            )
+
+            putExtra(
+                "quickTest",
+                quickTest
+            )
+        }
 
         try {
-            context.startForegroundService(serviceIntent)
+
+            context.startForegroundService(
+                serviceIntent
+            )
+
         } catch (e: Exception) {
+
+            val error =
+                e.message ?: "Unable to start celebration"
+
+            ScheduleManager.markError(
+                context,
+                error
+            )
+
             Log.e(
                 "BirthdayTV",
                 "Unable to start surprise service",

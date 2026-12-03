@@ -1,213 +1,539 @@
 package com.birthday.tv
 
-import android.app.Activity
-import android.app.AlarmManager
-import android.app.DatePickerDialog
-import android.app.PendingIntent
-import android.app.TimePickerDialog
+import android.app.*
 import android.content.Intent
+import android.content.res.ColorStateList
 import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.StateListDrawable
 import android.net.Uri
-import android.os.Build
 import android.os.Bundle
+import android.os.Build
 import android.provider.Settings
 import android.view.Gravity
 import android.widget.*
 import java.text.SimpleDateFormat
 import java.util.Calendar
-import java.util.Date
 import java.util.Locale
 
 class MainActivity : Activity() {
 
+    private lateinit var config: CelebrationConfig
+    private lateinit var media: MediaManager
+
     private val selectedDate = Calendar.getInstance()
-    private lateinit var statusText: TextView
+
     private lateinit var dateButton: Button
     private lateinit var timeButton: Button
     private lateinit var messageInput: EditText
+    private lateinit var statusText: TextView
+    private lateinit var permissionText: TextView
+    private lateinit var countdownText: TextView
+
+    private val dark = Color.parseColor("#291521")
+    private val panel = Color.parseColor("#432438")
+    private val burgundy = Color.parseColor("#641F3D")
+    private val gold = Color.parseColor("#E9C98B")
+    private val ivory = Color.parseColor("#FFF5EA")
+    private val rose = Color.parseColor("#D89BAA")
 
     private val prefs by lazy {
         getSharedPreferences("birthday", MODE_PRIVATE)
     }
 
+    private fun dp(value: Int): Int {
+
+        return (
+            value * resources.displayMetrics.density
+        ).toInt()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
+
         super.onCreate(savedInstanceState)
 
-        selectedDate.add(Calendar.MINUTE, 2)
+        config = CelebrationConfig(this)
+        media = MediaManager(this, config)
 
-        val scroll = ScrollView(this)
-        val layout = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(48, 24, 48, 24)
-            setBackgroundColor(Color.parseColor("#151B29"))
+        selectedDate.timeInMillis =
+            ScheduleManager.getSelectedTime(this)
+
+        val scroll = ScrollView(this).apply {
+            setBackgroundColor(dark)
+            isFillViewport = true
         }
 
-        scroll.addView(layout)
+        val root = LinearLayout(this).apply {
+
+            orientation = LinearLayout.VERTICAL
+
+            setPadding(
+                dp(24), dp(16),
+                dp(24), dp(16)
+            )
+        }
+
+        scroll.addView(root)
+
         setContentView(scroll)
 
-        val title = TextView(this).apply {
-            text = "Birthday Surprise TV"
-            textSize = 30f
-            setTextColor(Color.WHITE)
-            gravity = Gravity.CENTER
+        root.addView(
+            label("♡ Birthday Surprise TV", 30f, gold)
+        )
+
+        root.addView(
+            label("OUR BEAUTIFUL JOURNEY", 15f, rose)
+        )
+
+        val wide =
+            resources.configuration.screenWidthDp >= 650
+
+        val columns = LinearLayout(this).apply {
+
+            orientation =
+                if (wide) LinearLayout.HORIZONTAL
+                else LinearLayout.VERTICAL
         }
 
-        layout.addView(title)
+        root.addView(columns)
 
-        dateButton = addButton(layout, "Select Date") {
-            DatePickerDialog(
-                this,
-                { _, year, month, day ->
-                    selectedDate.set(Calendar.YEAR, year)
-                    selectedDate.set(Calendar.MONTH, month)
-                    selectedDate.set(Calendar.DAY_OF_MONTH, day)
-                    updateLabels()
-                },
-                selectedDate.get(Calendar.YEAR),
-                selectedDate.get(Calendar.MONTH),
-                selectedDate.get(Calendar.DAY_OF_MONTH)
-            ).show()
-        }
+        val left = createPanel()
+        val right = createPanel()
 
-        timeButton = addButton(layout, "Select Time") {
-            TimePickerDialog(
-                this,
-                { _, hour, minute ->
-                    selectedDate.set(Calendar.HOUR_OF_DAY, hour)
-                    selectedDate.set(Calendar.MINUTE, minute)
-                    selectedDate.set(Calendar.SECOND, 0)
-                    selectedDate.set(Calendar.MILLISECOND, 0)
-                    updateLabels()
-                },
-                selectedDate.get(Calendar.HOUR_OF_DAY),
-                selectedDate.get(Calendar.MINUTE),
-                false
-            ).show()
-        }
+        val leftParams = if (wide)
+            LinearLayout.LayoutParams(0, -2, 1f)
+        else LinearLayout.LayoutParams(-1, -2)
+
+        val rightParams = if (wide)
+            LinearLayout.LayoutParams(0, -2, 1f)
+        else LinearLayout.LayoutParams(-1, -2)
+
+        leftParams.setMargins(
+            dp(4), dp(8), dp(4), dp(8)
+        )
+
+        rightParams.setMargins(
+            dp(4), dp(8), dp(4), dp(8)
+        )
+
+        columns.addView(left, leftParams)
+        columns.addView(right, rightParams)
+
+        left.addView(
+            label("Celebration settings", 23f, gold)
+        )
+
+        left.addView(
+            label("Birthday message", 15f, rose)
+        )
 
         messageInput = EditText(this).apply {
+
             setText(
                 prefs.getString(
                     "message",
                     "Happy Birthday My Love!"
                 )
             )
-            setTextColor(Color.WHITE)
-            textSize = 20f
-            setSingleLine(true)
+
+            setTextColor(ivory)
+
+            textSize = 18f
+
+            setSingleLine(false)
+
+            maxLines = 3
+
+            backgroundTintList =
+                ColorStateList.valueOf(gold)
+
+            setPadding(dp(8), dp(8), dp(8), dp(8))
         }
 
-        layout.addView(
-            messageInput,
-            LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
+        left.addView(messageInput)
+
+        dateButton = button(left, "Select date") {
+
+            DatePickerDialog(
+                this,
+                { _, year, month, day ->
+
+                    val hour = selectedDate.get(
+                        Calendar.HOUR_OF_DAY
+                    )
+
+                    val minute = selectedDate.get(
+                        Calendar.MINUTE
+                    )
+
+                    selectedDate.clear()
+
+                    selectedDate.set(
+                        year, month, day,
+                        hour, minute, 0
+                    )
+
+                    saveSelection()
+                },
+
+                selectedDate.get(Calendar.YEAR),
+                selectedDate.get(Calendar.MONTH),
+                selectedDate.get(Calendar.DAY_OF_MONTH)
+
+            ).show()
+        }
+
+        timeButton = button(left, "Select time") {
+
+            TimePickerDialog(
+                this,
+                { _, hour, minute ->
+
+                    selectedDate.set(
+                        Calendar.HOUR_OF_DAY, hour
+                    )
+
+                    selectedDate.set(
+                        Calendar.MINUTE, minute
+                    )
+
+                    selectedDate.set(
+                        Calendar.SECOND, 0
+                    )
+
+                    selectedDate.set(
+                        Calendar.MILLISECOND, 0
+                    )
+
+                    saveSelection()
+                },
+
+                selectedDate.get(Calendar.HOUR_OF_DAY),
+                selectedDate.get(Calendar.MINUTE),
+                false
+
+            ).show()
+        }
+
+        countdownText = label("", 16f, rose)
+
+        left.addView(countdownText)
+
+        button(
+            left,
+            "Activate Surprise",
+            primary = true
+        ) {
+
+            saveMessage()
+            saveSelection()
+
+            ScheduleManager.schedule(
+                this,
+                selectedDate.timeInMillis,
+                config.countdownSeconds
+            ).onSuccess {
+
+                toast("Surprise activated successfully")
+
+            }.onFailure {
+
+                toast(it.message ?: "Scheduling failed")
+            }
+
+            refreshStatus()
+        }
+
+        button(left, "Cancel Scheduled Surprise") {
+
+            ScheduleManager.cancel(this)
+
+            refreshStatus()
+
+            toast("Schedule cancelled")
+        }
+
+        right.addView(
+            label("Your celebration", 23f, gold)
+        )
+
+        right.addView(
+            label(
+                "Photos: ${media.photos.size}",
+                17f
             )
         )
 
-        addButton(layout, "Save & Activate") {
-            scheduleSurprise(selectedDate.timeInMillis)
-        }
-
-        addButton(layout, "Quick Test - 30 Seconds") {
-            scheduleSurprise(
-                System.currentTimeMillis() + 30000
+        right.addView(
+            label(
+                "Videos: ${media.videos.size}",
+                17f
             )
-        }
+        )
 
-        addButton(layout, "Quick Test - 1 Minute") {
-            scheduleSurprise(
-                System.currentTimeMillis() + 60000
+        right.addView(
+            label(
+                "Songs: ${media.music.size}",
+                17f
             )
-        }
+        )
 
-        addButton(layout, "Quick Test - 5 Minutes") {
-            scheduleSurprise(
-                System.currentTimeMillis() + 300000
+        right.addView(
+            label(
+                "Available quotes: ${config.quoteList.size}",
+                17f
             )
-        }
+        )
 
-        addButton(layout, "Preview Birthday Screen") {
+        val duration = media.estimatedDuration() / 1000
+
+        right.addView(
+            label(
+                "Estimated show: " +
+                    "${duration / 60}m ${duration % 60}s",
+                17f,
+                gold
+            )
+        )
+
+        button(right, "Preview Full Show") {
+
             saveMessage()
+
             startActivity(
-                Intent(this, SurpriseActivity::class.java)
+                Intent(
+                    this,
+                    SurpriseActivity::class.java
+                ).putExtra("previewCountdown", 5)
             )
         }
 
-        addButton(layout, "Grant Overlay Permission") {
+        button(right, "Quick Test — 30 Seconds") {
+
+            quickTest(30)
+        }
+
+        button(right, "Quick Test — 1 Minute") {
+
+            quickTest(60)
+        }
+
+        button(right, "Grant Overlay Permission") {
+
             try {
+
                 startActivity(
                     Intent(
                         Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
                         Uri.parse("package:$packageName")
                     )
                 )
-            } catch (e: Exception) {
-                showToast("Open special app access in TV settings")
+
+            } catch (_: Exception) {
+
+                toast("Open Special App Access in settings")
             }
         }
 
-        addButton(layout, "Grant Alarm Permission") {
-            requestAlarmPermission()
+        button(right, "Grant Alarm Permission") {
+
+            if (Build.VERSION.SDK_INT >= 31) {
+
+                try {
+
+                    startActivity(
+                        Intent(
+                            Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                            Uri.parse("package:$packageName")
+                        )
+                    )
+
+                } catch (_: Exception) {
+
+                    toast("Check Alarms & reminders")
+                }
+
+            } else {
+
+                toast("Alarm permission is available")
+            }
         }
 
-        addButton(layout, "Cancel Scheduled Surprise") {
-            val manager = getSystemService(
-                ALARM_SERVICE
-            ) as AlarmManager
+        val statusPanel = createPanel()
 
-            manager.cancel(getAlarmIntent())
-            prefs.edit().remove("scheduledTime").apply()
+        root.addView(statusPanel)
+
+        statusPanel.addView(
+            label("Schedule diagnostics", 22f, gold)
+        )
+
+        permissionText = label("", 16f)
+
+        statusPanel.addView(permissionText)
+
+        statusText = label("", 17f)
+
+        statusPanel.addView(statusText)
+
+        button(statusPanel, "Refresh Status") {
             refreshStatus()
-            showToast("Schedule cancelled")
         }
-
-        statusText = TextView(this).apply {
-            textSize = 18f
-            setTextColor(Color.parseColor("#9BE7A0"))
-            gravity = Gravity.CENTER
-            setPadding(0, 16, 0, 16)
-        }
-
-        layout.addView(statusText)
 
         updateLabels()
         refreshStatus()
     }
 
-    override fun onResume() {
-        super.onResume()
-        if (::statusText.isInitialized) {
-            refreshStatus()
+    private fun createPanel(): LinearLayout {
+
+        return LinearLayout(this).apply {
+
+            orientation = LinearLayout.VERTICAL
+
+            background = GradientDrawable().apply {
+
+                setColor(panel)
+
+                cornerRadius = dp(14).toFloat()
+            }
+
+            setPadding(
+                dp(16), dp(12),
+                dp(16), dp(12)
+            )
         }
     }
 
-    private fun addButton(
-        layout: LinearLayout,
-        label: String,
+    private fun label(
+        value: String,
+        size: Float,
+        color: Int = ivory
+    ): TextView {
+
+        return TextView(this).apply {
+
+            text = value
+            textSize = size
+
+            setTextColor(color)
+
+            gravity = Gravity.START
+
+            typeface = Typeface.create(
+                "sans-serif",
+                Typeface.NORMAL
+            )
+
+            setPadding(
+                dp(4), dp(5),
+                dp(4), dp(5)
+            )
+        }
+    }
+
+    private fun button(
+        parent: LinearLayout,
+        value: String,
+        primary: Boolean = false,
         action: () -> Unit
     ): Button {
-        val button = Button(this).apply {
-            text = label
-            textSize = 18f
-            isFocusable = true
+
+        fun shape(
+            fill: Int,
+            stroke: Int,
+            width: Int
+        ): GradientDrawable {
+
+            return GradientDrawable().apply {
+
+                setColor(fill)
+
+                cornerRadius = dp(9).toFloat()
+
+                setStroke(dp(width), stroke)
+            }
+        }
+
+        val normalColor =
+            if (primary) gold else burgundy
+
+        val drawable = StateListDrawable().apply {
+
+            addState(
+                intArrayOf(android.R.attr.state_focused),
+                shape(
+                    Color.parseColor("#B57D95"),
+                    gold,
+                    3
+                )
+            )
+
+            addState(
+                intArrayOf(),
+                shape(normalColor, rose, 1)
+            )
+        }
+
+        val b = Button(this).apply {
+
+            text = value
+
+            textSize = 16f
+
             isAllCaps = false
+
+            isFocusable = true
+
+            setTextColor(
+                if (primary) dark else ivory
+            )
+
+            background = drawable
+
+            minHeight = dp(48)
+
+            setPadding(
+                dp(10), dp(8),
+                dp(10), dp(8)
+            )
+
             setOnClickListener { action() }
         }
 
         val params = LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT,
-            LinearLayout.LayoutParams.WRAP_CONTENT
+            -1, -2
+        ).apply {
+            setMargins(0, dp(4), 0, dp(4))
+        }
+
+        parent.addView(b, params)
+
+        return b
+    }
+
+    private fun saveMessage() {
+
+        prefs.edit()
+            .putString(
+                "message",
+                messageInput.text.toString()
+                    .ifBlank { "Happy Birthday My Love!" }
+            )
+            .apply()
+    }
+
+    private fun saveSelection() {
+
+        ScheduleManager.saveSelectedTime(
+            this,
+            selectedDate.timeInMillis
         )
 
-        params.setMargins(0, 6, 0, 6)
-        layout.addView(button, params)
-
-        return button
+        updateLabels()
     }
 
     private fun updateLabels() {
+
         dateButton.text = SimpleDateFormat(
             "dd MMMM yyyy",
             Locale.getDefault()
@@ -217,121 +543,70 @@ class MainActivity : Activity() {
             "hh:mm a",
             Locale.getDefault()
         ).format(selectedDate.time)
-    }
 
-    private fun saveMessage() {
-        prefs.edit()
-            .putString(
-                "message",
-                messageInput.text.toString()
-            )
-            .apply()
-    }
-
-    private fun getAlarmIntent(): PendingIntent {
-        val intent = Intent(
-            this,
-            AlarmReceiver::class.java
-        )
-
-        return PendingIntent.getBroadcast(
-            this,
-            100,
-            intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or
-                PendingIntent.FLAG_IMMUTABLE
-        )
-    }
-
-    private fun requestAlarmPermission() {
-        if (Build.VERSION.SDK_INT >= 31) {
-            try {
-                startActivity(
-                    Intent(
-                        Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
-                        Uri.parse("package:$packageName")
-                    )
+        countdownText.text =
+            "Countdown starts:\n" +
+                ScheduleManager.formatTime(
+                    selectedDate.timeInMillis -
+                        config.countdownSeconds * 1000L
                 )
-            } catch (e: Exception) {
-                showToast("Check Alarms & reminders in TV settings")
-            }
-        } else {
-            showToast("Alarm permission is available")
-        }
     }
 
-    private fun scheduleSurprise(triggerTime: Long) {
-
-        if (triggerTime <= System.currentTimeMillis()) {
-            showToast("Please select a future time")
-            return
-        }
-
-        val manager = getSystemService(
-            ALARM_SERVICE
-        ) as AlarmManager
-
-        if (Build.VERSION.SDK_INT >= 31 &&
-            !manager.canScheduleExactAlarms()
-        ) {
-            requestAlarmPermission()
-            showToast("Grant permission and schedule again")
-            return
-        }
-
-        if (!Settings.canDrawOverlays(this)) {
-            showToast("Grant overlay permission before scheduling")
-            return
-        }
+    private fun quickTest(seconds: Int) {
 
         saveMessage()
 
-        try {
-            manager.setExactAndAllowWhileIdle(
-                AlarmManager.RTC_WAKEUP,
-                triggerTime,
-                getAlarmIntent()
+        ScheduleManager.quickTest(
+            this,
+            seconds,
+            10
+        ).onSuccess {
+
+            toast(
+                "Test starts in $seconds seconds. " +
+                    "Press Home."
             )
 
-            prefs.edit()
-                .putLong("scheduledTime", triggerTime)
-                .apply()
+        }.onFailure {
 
-            refreshStatus()
-
-            showToast("Surprise activated. Press Home to test.")
-
-        } catch (e: SecurityException) {
-            showToast("Unable to schedule. Check permissions.")
+            toast(it.message ?: "Test failed")
         }
+
+        refreshStatus()
     }
 
     private fun refreshStatus() {
 
-        val scheduledTime = prefs.getLong(
-            "scheduledTime",
-            0L
-        )
+        val overlay =
+            ScheduleManager.hasOverlayPermission(this)
+
+        val alarm =
+            ScheduleManager.hasAlarmPermission(this)
+
+        permissionText.text =
+            "Overlay permission: " +
+                (if (overlay) "Granted" else "Required") +
+                "\nExact alarm permission: " +
+                (if (alarm) "Granted" else "Required")
 
         statusText.text =
-            if (scheduledTime > System.currentTimeMillis()) {
-
-                val formatted = SimpleDateFormat(
-                    "dd MMM yyyy, hh:mm:ss a",
-                    Locale.getDefault()
-                ).format(Date(scheduledTime))
-
-                "Status: Scheduled for $formatted"
-
-            } else {
-                "Status: No upcoming surprise"
-            }
+            ScheduleManager.getStatus(this)
     }
 
-    private fun showToast(message: String) {
+    override fun onResume() {
+
+        super.onResume()
+
+        if (::statusText.isInitialized) {
+            refreshStatus()
+        }
+    }
+
+    private fun toast(value: String) {
+
         Toast.makeText(
             this,
-            message,
+            value,
             Toast.LENGTH_LONG
         ).show()
     }

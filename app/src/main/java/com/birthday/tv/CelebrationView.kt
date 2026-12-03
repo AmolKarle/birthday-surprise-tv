@@ -1,0 +1,802 @@
+package com.birthday.tv
+
+import android.content.Context
+import android.graphics.*
+import android.media.MediaPlayer
+import android.os.Handler
+import android.os.Looper
+import android.view.*
+import android.widget.*
+import android.graphics.drawable.GradientDrawable
+import kotlin.random.Random
+
+class CelebrationView(
+    context: Context,
+    private val targetTime: Long,
+    private val onFinished: () -> Unit
+) : FrameLayout(context) {
+
+    private val handler = Handler(Looper.getMainLooper())
+
+    private val config = CelebrationConfig(context)
+    private val media = MediaManager(context, config)
+    private val music = MusicManager(context, config, media)
+
+    private val scenes = media.buildScenes()
+
+    private val prefs = context.getSharedPreferences(
+        "birthday", Context.MODE_PRIVATE
+    )
+
+    private val message = prefs.getString(
+        "message", "Happy Birthday My Love!"
+    ) ?: "Happy Birthday My Love!"
+
+    private var sceneIndex = 0
+    private var stopped = false
+
+    private var videoPlayer: MediaPlayer? = null
+
+    private val content = FrameLayout(context)
+
+    private val burgundy = Color.parseColor("#641F3D")
+    private val dark = Color.parseColor("#291521")
+    private val ivory = Color.parseColor("#FFF5EA")
+    private val gold = Color.parseColor("#E9C98B")
+    private val rose = Color.parseColor("#D89BAA")
+
+    init {
+
+        setBackgroundColor(dark)
+
+        addView(
+            content,
+            LayoutParams(
+                LayoutParams.MATCH_PARENT,
+                LayoutParams.MATCH_PARENT
+            )
+        )
+
+        isFocusable = true
+        isFocusableInTouchMode = true
+
+        requestFocus()
+    }
+
+    fun start() {
+
+        if (stopped) return
+
+        if (targetTime > System.currentTimeMillis()) {
+            music.startCountdown()
+            showCountdown()
+        } else {
+            showOpening()
+        }
+    }
+
+    private fun background(
+        first: Int = dark,
+        second: Int = burgundy
+    ): GradientDrawable {
+
+        return GradientDrawable(
+            GradientDrawable.Orientation.TL_BR,
+            intArrayOf(first, second)
+        )
+    }
+
+    private fun clearScene() {
+
+        releaseVideo()
+        content.removeAllViews()
+        content.background = background()
+    }
+
+    private fun text(
+        value: String,
+        size: Float,
+        color: Int = ivory
+    ): TextView {
+
+        return TextView(context).apply {
+
+            text = value
+            textSize = size
+            setTextColor(color)
+
+            gravity = Gravity.CENTER
+
+            typeface = Typeface.create(
+                "sans-serif-light",
+                Typeface.NORMAL
+            )
+
+            setPadding(24, 8, 24, 8)
+        }
+    }
+
+    private fun centerLayout(): LinearLayout {
+
+        val layout = LinearLayout(context).apply {
+
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(48, 24, 48, 24)
+        }
+
+        content.addView(
+            layout,
+            LayoutParams(
+                LayoutParams.MATCH_PARENT,
+                LayoutParams.MATCH_PARENT
+            )
+        )
+
+        return layout
+    }
+
+    private fun fade(view: View) {
+
+        view.alpha = 0f
+
+        view.animate()
+            .alpha(1f)
+            .setDuration(900)
+            .start()
+    }
+
+    private fun addParticles() {
+
+        content.addView(
+            ParticleView(context),
+            LayoutParams(
+                LayoutParams.MATCH_PARENT,
+                LayoutParams.MATCH_PARENT
+            )
+        )
+    }
+
+    private fun showCountdown() {
+
+        clearScene()
+        addParticles()
+
+        val layout = centerLayout()
+
+        layout.addView(
+            text(
+                "A BEAUTIFUL MOMENT IS COMING",
+                20f,
+                gold
+            )
+        )
+
+        val timer = text("02:00", 90f)
+
+        layout.addView(timer)
+
+        layout.addView(text("♡", 56f, rose))
+
+        layout.addView(
+            text("Our Beautiful Journey", 28f, gold)
+        )
+
+        fun tick() {
+
+            if (stopped) return
+
+            val remaining =
+                targetTime - System.currentTimeMillis()
+
+            if (remaining <= 0L) {
+                showOpening()
+                return
+            }
+
+            val seconds = (remaining + 999) / 1000
+
+            timer.text = String.format(
+                java.util.Locale.US,
+                "%02d:%02d",
+                seconds / 60,
+                seconds % 60
+            )
+
+            handler.postDelayed({ tick() }, 100)
+        }
+
+        tick()
+    }
+
+    private fun showOpening() {
+
+        if (stopped) return
+
+        clearScene()
+        music.startPlaylist()
+
+        addParticles()
+
+        val layout = centerLayout()
+
+        layout.addView(text("🎂", 72f))
+
+        val title = text(message, 46f, gold)
+
+        layout.addView(title)
+
+        layout.addView(
+            text(
+                "Every memory. Every smile. Every moment.",
+                24f
+            )
+        )
+
+        layout.addView(
+            text("Today is all about you ♡", 28f, rose)
+        )
+
+        title.scaleX = 0.7f
+        title.scaleY = 0.7f
+        title.alpha = 0f
+
+        title.animate()
+            .scaleX(1f)
+            .scaleY(1f)
+            .alpha(1f)
+            .setDuration(1800)
+            .start()
+
+        handler.postDelayed(
+            { nextScene() },
+            config.openingSeconds * 1000L
+        )
+    }
+
+    private fun nextScene() {
+
+        if (stopped) return
+
+        if (sceneIndex >= scenes.size) {
+            showFinale()
+            return
+        }
+
+        val scene = scenes[sceneIndex++]
+
+        clearScene()
+
+        when (scene.type) {
+
+            SceneType.PHOTO -> showPhoto(scene)
+
+            SceneType.VIDEO -> showVideo(scene)
+
+            SceneType.QUOTE -> showQuote(scene)
+        }
+    }
+
+    private fun decodePhoto(path: String): Bitmap? {
+
+        return try {
+
+            val bounds = BitmapFactory.Options().apply {
+                inJustDecodeBounds = true
+            }
+
+            context.assets.open(path).use {
+                BitmapFactory.decodeStream(it, null, bounds)
+            }
+
+            var sample = 1
+
+            while (
+                bounds.outWidth / sample > 1920 ||
+                bounds.outHeight / sample > 1920
+            ) {
+                sample *= 2
+            }
+
+            val options = BitmapFactory.Options().apply {
+                inSampleSize = sample
+            }
+
+            context.assets.open(path).use {
+                BitmapFactory.decodeStream(it, null, options)
+            }
+
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun showPhoto(scene: CelebrationScene) {
+
+        val bitmap = decodePhoto(scene.path)
+
+        if (bitmap == null) {
+            handler.post { nextScene() }
+            return
+        }
+
+        val backdrop = ImageView(context).apply {
+            setImageBitmap(bitmap)
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            alpha = 0.22f
+        }
+
+        content.addView(
+            backdrop,
+            LayoutParams(-1, -1)
+        )
+
+        val image = ImageView(context).apply {
+
+            setImageBitmap(bitmap)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+
+            setPadding(28, 20, 28, 20)
+        }
+
+        content.addView(
+            image,
+            LayoutParams(-1, -1)
+        )
+
+        when (Random.nextInt(4)) {
+
+            0 -> fade(image)
+
+            1 -> {
+
+                image.alpha = 0f
+
+                image.animate()
+                    .alpha(1f)
+                    .scaleX(1.07f)
+                    .scaleY(1.07f)
+                    .setDuration(scene.durationMs)
+                    .start()
+            }
+
+            2 -> {
+
+                image.translationX = 180f
+                image.alpha = 0f
+
+                image.animate()
+                    .translationX(0f)
+                    .alpha(1f)
+                    .setDuration(1000)
+                    .start()
+            }
+
+            else -> {
+
+                image.scaleX = 0.85f
+                image.scaleY = 0.85f
+
+                image.animate()
+                    .scaleX(1f)
+                    .scaleY(1f)
+                    .setDuration(1000)
+                    .start()
+            }
+        }
+
+        handler.postDelayed(
+            { nextScene() },
+            scene.durationMs
+        )
+    }
+
+    private fun showQuote(scene: CelebrationScene) {
+
+        val quote = scene.quote
+
+        val theme = quote?.optString("theme", "burgundy")
+
+        val light = theme == "ivory" || theme == "rose"
+
+        if (light) {
+            content.background = background(
+                ivory,
+                Color.parseColor("#EBC8D2")
+            )
+        }
+
+        if (!light) addParticles()
+
+        val layout = centerLayout()
+
+        layout.addView(
+            text("♡", 54f, if (light) burgundy else gold)
+        )
+
+        val quoteText = text(
+            quote?.optString("text") ?: "",
+            34f,
+            if (light) burgundy else ivory
+        )
+
+        layout.addView(quoteText)
+
+        layout.addView(
+            text(
+                quote?.optString("subtitle") ?: "",
+                20f,
+                if (light) burgundy else gold
+            )
+        )
+
+        when (quote?.optString("animation")) {
+
+            "slideUp" -> {
+
+                quoteText.translationY = 80f
+
+                quoteText.animate()
+                    .translationY(0f)
+                    .setDuration(1200)
+                    .start()
+            }
+
+            "zoomIn" -> {
+
+                quoteText.scaleX = 0.7f
+                quoteText.scaleY = 0.7f
+
+                quoteText.animate()
+                    .scaleX(1f)
+                    .scaleY(1f)
+                    .setDuration(1200)
+                    .start()
+            }
+
+            else -> fade(quoteText)
+        }
+
+        handler.postDelayed(
+            { nextScene() },
+            scene.durationMs
+        )
+    }
+
+    private fun showVideo(scene: CelebrationScene) {
+
+        music.lowerForVideo()
+
+        val texture = TextureView(context)
+
+        content.addView(
+            texture,
+            LayoutParams(-1, -1, Gravity.CENTER)
+        )
+
+        var finished = false
+        var surface: Surface? = null
+
+        val finishClip: () -> Unit = {
+
+            if (!finished && !stopped) {
+
+                finished = true
+
+                releaseVideo()
+
+                surface?.release()
+                surface = null
+
+                music.restoreVolume()
+
+                handler.post { nextScene() }
+            }
+        }
+
+        texture.surfaceTextureListener =
+            object : TextureView.SurfaceTextureListener {
+
+                override fun onSurfaceTextureAvailable(
+                    st: SurfaceTexture,
+                    width: Int,
+                    height: Int
+                ) {
+
+                    if (finished || stopped) return
+
+                    try {
+
+                        val player = MediaPlayer()
+
+                        videoPlayer = player
+
+                        surface = Surface(st)
+
+                        player.setSurface(surface)
+
+                        context.assets.openFd(scene.path).use {
+
+                            player.setDataSource(
+                                it.fileDescriptor,
+                                it.startOffset,
+                                it.length
+                            )
+                        }
+
+                        if (!config.videos.optBoolean(
+                                "originalAudio", true
+                            )
+                        ) {
+                            player.setVolume(0f, 0f)
+                        }
+
+                        player.setOnPreparedListener { mp ->
+
+                            if (finished || stopped ||
+                                videoPlayer !== mp
+                            ) return@setOnPreparedListener
+
+                            val vw = mp.videoWidth
+                            val vh = mp.videoHeight
+
+                            if (vw > 0 && vh > 0) {
+
+                                val ratio = minOf(
+                                    width.toFloat() / vw,
+                                    height.toFloat() / vh
+                                )
+
+                                texture.layoutParams =
+                                    LayoutParams(
+                                        (vw * ratio).toInt(),
+                                        (vh * ratio).toInt(),
+                                        Gravity.CENTER
+                                    )
+                            }
+
+                            mp.start()
+
+                            fade(texture)
+
+                            handler.postDelayed(
+                                { finishClip() },
+                                scene.durationMs
+                            )
+                        }
+
+                        player.setOnCompletionListener {
+                            finishClip()
+                        }
+
+                        player.setOnErrorListener { _, _, _ ->
+                            finishClip()
+                            true
+                        }
+
+                        player.prepareAsync()
+
+                    } catch (_: Exception) {
+                        finishClip()
+                    }
+                }
+
+                override fun onSurfaceTextureSizeChanged(
+                    st: SurfaceTexture,
+                    w: Int,
+                    h: Int
+                ) {}
+
+                override fun onSurfaceTextureUpdated(
+                    st: SurfaceTexture
+                ) {}
+
+                override fun onSurfaceTextureDestroyed(
+                    st: SurfaceTexture
+                ): Boolean {
+
+                    surface?.release()
+                    surface = null
+
+                    return true
+                }
+            }
+
+        handler.postDelayed({
+
+            if (!finished && !stopped) {
+
+                val playing = try {
+                    videoPlayer?.isPlaying == true
+                } catch (_: Exception) {
+                    false
+                }
+
+                if (!playing) finishClip()
+            }
+
+        }, 8000)
+    }
+
+    private fun showFinale() {
+
+        if (stopped) return
+
+        clearScene()
+        addParticles()
+
+        val layout = centerLayout()
+
+        val collage = LinearLayout(context).apply {
+            gravity = Gravity.CENTER
+            orientation = LinearLayout.HORIZONTAL
+        }
+
+        media.photos.shuffled().take(5).forEach { path ->
+
+            decodePhoto(path)?.let { bitmap ->
+
+                val image = ImageView(context).apply {
+
+                    setImageBitmap(bitmap)
+                    scaleType = ImageView.ScaleType.CENTER_CROP
+                    setPadding(4, 4, 4, 4)
+                    setBackgroundColor(ivory)
+                }
+
+                val size = (
+                    resources.displayMetrics.widthPixels /
+                        8
+                ).coerceAtLeast(80)
+
+                val params = LinearLayout.LayoutParams(
+                    size,
+                    size
+                ).apply {
+                    setMargins(6, 6, 6, 6)
+                }
+
+                collage.addView(image, params)
+
+                fade(image)
+            }
+        }
+
+        layout.addView(collage)
+
+        layout.addView(
+            text(
+                config.finale.optString(
+                    "title", "Forever & Always"
+                ),
+                40f,
+                gold
+            )
+        )
+
+        layout.addView(
+            text(
+                config.finale.optString(
+                    "message",
+                    "My favourite journey is with you."
+                ),
+                24f
+            )
+        )
+
+        layout.addView(
+            text(
+                config.finale.optString(
+                    "marathiMessage", ""
+                ),
+                24f,
+                rose
+            )
+        )
+
+        layout.addView(text(message, 32f, gold))
+
+        val duration = config.finaleSeconds * 1000L
+
+        handler.postDelayed({
+
+            if (!stopped) {
+
+                repeat(20) { step ->
+
+                    handler.postDelayed({
+
+                        music.setVolume(
+                            config.musicVolume *
+                                (1f - (step + 1) / 20f)
+                        )
+
+                    }, step * 200L)
+                }
+            }
+
+        }, (duration - 4000L).coerceAtLeast(0L))
+
+        handler.postDelayed({
+
+            stop()
+            onFinished()
+
+        }, duration)
+    }
+
+    private fun releaseVideo() {
+
+        try {
+            videoPlayer?.release()
+        } catch (_: Exception) {
+        }
+
+        videoPlayer = null
+    }
+
+    fun stop() {
+
+        stopped = true
+
+        handler.removeCallbacksAndMessages(null)
+
+        releaseVideo()
+        music.stop()
+
+        content.removeAllViews()
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+
+        if (
+            event.keyCode == KeyEvent.KEYCODE_BACK &&
+            event.action == KeyEvent.ACTION_UP
+        ) {
+
+            stop()
+            onFinished()
+
+            return true
+        }
+
+        return super.dispatchKeyEvent(event)
+    }
+
+    private class ParticleView(
+        context: Context
+    ) : View(context) {
+
+        private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+
+        private val particles = List(65) {
+            FloatArray(4) {
+                Random.nextFloat()
+            }
+        }
+
+        override fun onDraw(canvas: Canvas) {
+
+            super.onDraw(canvas)
+
+            particles.forEach { p ->
+
+                paint.color = Color.rgb(233, 201, 139)
+                paint.alpha = (60 + p[2] * 150).toInt()
+
+                canvas.drawCircle(
+                    p[0] * width,
+                    p[1] * height,
+                    1f + p[2] * 4f,
+                    paint
+                )
+
+                p[1] -= 0.0007f + p[3] * 0.0015f
+
+                if (p[1] < 0f) p[1] = 1f
+            }
+
+            postInvalidateDelayed(33)
+        }
+    }
+}

@@ -11,14 +11,16 @@ permissions:
 
 jobs:
   build:
+
     runs-on: ubuntu-24.04
 
     steps:
+
       - name: Checkout source code
         uses: actions/checkout@v4
 
       - name: Setup Java 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
@@ -31,7 +33,6 @@ jobs:
           echo "$SDK_ROOT/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
           echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
           echo "sdk.dir=$SDK_ROOT" > local.properties
-          echo "Android SDK: $SDK_ROOT"
 
       - name: Accept Android SDK licenses
         run: |
@@ -46,6 +47,17 @@ jobs:
         with:
           gradle-version: '8.7'
 
+      - name: Check celebration assets
+        run: |
+          echo "Photos:"
+          ls -lh app/src/main/assets/photos || true
+          echo "Videos:"
+          ls -lh app/src/main/assets/videos || true
+          echo "Music:"
+          ls -lh app/src/main/assets/music || true
+          echo "Asset size:"
+          du -sh app/src/main/assets
+
       - name: Build Debug APK
         run: |
           gradle assembleDebug --stacktrace --no-daemon
@@ -53,12 +65,12 @@ jobs:
       - name: Rename APK
         run: |
           mkdir -p output
-          cp app/build/outputs/apk/debug/app-debug.apk output/BirthdaySurpriseTV-v1.0.apk
+          cp app/build/outputs/apk/debug/app-debug.apk output/BirthdaySurpriseTV-v2.0.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: BirthdaySurpriseTV-v1.0
-          path: output/BirthdaySurpriseTV-v1.0.apk
-          retention-days: 30
+          name: BirthdaySurpriseTV-v2.0
+          path: output/BirthdaySurpriseTV-v2.0.apk
+          retention-days: 7
           if-no-files-found: error

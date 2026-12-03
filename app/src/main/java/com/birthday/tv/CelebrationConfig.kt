@@ -3,13 +3,15 @@ package com.birthday.tv
 import android.content.Context
 import org.json.JSONObject
 
-class CelebrationConfig(context: Context) {
+class CelebrationConfig(private val context: Context) {
 
     private fun loadJson(file: String): JSONObject {
         return try {
             context.assets.open(file)
                 .bufferedReader()
-                .use { JSONObject(it.readText()) }
+                .use { reader ->
+                    JSONObject(reader.readText())
+                }
         } catch (e: Exception) {
             JSONObject()
         }

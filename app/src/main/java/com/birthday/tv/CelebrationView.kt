@@ -277,39 +277,10 @@ class CelebrationView(
         }
     }
 
-    private fun decodePhoto(path: String): Bitmap? {
+    private val mediaReader = MediaReader(context)
 
-        return try {
-
-            val bounds = BitmapFactory.Options().apply {
-                inJustDecodeBounds = true
-            }
-
-            context.assets.open(path).use {
-                BitmapFactory.decodeStream(it, null, bounds)
-            }
-
-            var sample = 1
-
-            while (
-                bounds.outWidth / sample > 1920 ||
-                bounds.outHeight / sample > 1920
-            ) {
-                sample *= 2
-            }
-
-            val options = BitmapFactory.Options().apply {
-                inSampleSize = sample
-            }
-
-            context.assets.open(path).use {
-                BitmapFactory.decodeStream(it, null, options)
-            }
-
-        } catch (_: Exception) {
-            null
-        }
-    }
+    private fun decodePhoto(path: String): Bitmap? =
+        mediaReader.loadBitmap(path)
 
     private fun showPhoto(scene: CelebrationScene) {
 
@@ -515,14 +486,7 @@ class CelebrationView(
 
                         player.setSurface(surface)
 
-                        context.assets.openFd(scene.path).use {
-
-                            player.setDataSource(
-                                it.fileDescriptor,
-                                it.startOffset,
-                                it.length
-                            )
-                        }
+                        mediaReader.setVideoSource(player, scene.path)
 
                         if (!config.videos.optBoolean(
                                 "originalAudio", true

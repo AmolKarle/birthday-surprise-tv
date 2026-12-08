@@ -1,109 +1,28 @@
-{
-  "appName": "Birthday Surprise TV",
-  "version": "2.0",
-  "theme": {
-    "name": "Our Beautiful Journey",
-    "primaryColor": "#641F3D",
-    "secondaryColor": "#D89BAA",
-    "accentColor": "#C6A15B",
-    "backgroundColor": "#291521",
-    "textColor": "#FFF5EA"
-  },
-  "celebration": {
-    "personName": "My Love",
-    "title": "Happy Birthday",
-    "subtitle": "Our Beautiful Journey",
-    "countdownSeconds": 60,
-    "openingDurationSeconds": 12,
-    "finaleDurationSeconds": 20,
-    "minimumShowDurationSeconds": 0,
-    "repeatShow": false
-  },
-  "media": {
-    "autoDetect": true,
-    "skipInvalidFiles": true,
-    "sortBy": "filename",
-    "playbackMode": "mixed",
-    "photosBetweenVideos": 4,
-    "transitionMinMs": 800,
-    "transitionMaxMs": 1200
-  },
-  "photos": {
-    "folder": "photos",
-    "minDurationSeconds": 5,
-    "maxDurationSeconds": 7,
-    "randomDuration": true,
-    "shuffle": false,
-    "scaleType": "fit",
-    "cinematicBackground": true,
-    "supportedFormats": [
-      "jpg",
-      "jpeg",
-      "png",
-      "webp"
-    ],
-    "transitions": [
-      "crossfade",
-      "kenBurns",
-      "polaroid",
-      "slide",
-      "zoom"
-    ]
-  },
-  "videos": {
-    "folder": "videos",
-    "shuffle": false,
-    "playFullVideo": false,
-    "maxDurationSeconds": 10,
-    "startPositionSeconds": 0,
-    "originalAudio": true,
-    "scaleType": "fit",
-    "supportedFormats": [
-      "mp4",
-      "m4v",
-      "webm"
-    ],
-    "transitionDurationMs": 1000
-  },
-  "music": {
+"countdown": {
+  "enabled": true,
+
+  "corner": {
     "enabled": true,
-    "folder": "music",
-    "countdownTrack": "countdown.mp3",
-    "fallbackToFirstTrack": true,
-    "excludeCountdownTrackFromPlaylist": true,
-    "shuffle": false,
-    "loopPlaylist": true,
-    "volume": 0.65,
-    "volumeDuringVideo": 0.12,
-    "fadeInDurationMs": 2000,
-    "fadeOutDurationMs": 4000,
-    "stopWhenShowEnds": true,
-    "supportedFormats": [
-      "mp3",
-      "m4a",
-      "aac",
-      "wav",
-      "ogg"
-    ]
+    "durationSeconds": 120,
+    "position": "top-right",
+    "size": "medium",
+    "opacity": 0.95,
+    "showHearts": true,
+    "showTitle": true,
+    "title": "A Special Moment",
+    "playMusic": false
   },
-  "quotes": {
+
+  "fullscreen": {
     "enabled": true,
-    "file": "quotes.json",
-    "repeatQuotes": false
+    "durationSeconds": 60,
+    "title": "Something Beautiful Is Coming...",
+    "subtitle": "A special moment for a special person",
+    "showHearts": true,
+    "showParticles": true,
+    "playMusic": true,
+    "heartbeatLastSeconds": 10
   },
-  "effects": {
-    "floatingHearts": true,
-    "goldenParticles": true,
-    "confetti": true,
-    "animatedText": true,
-    "finaleCollage": true,
-    "cinematicTransitions": true,
-    "memoryChapters": true
-  },
-  "finale": {
-    "title": "Forever & Always",
-    "message": "No matter where life takes us, my favourite journey will always be the one with you.",
-    "marathiMessage": "तुझी साथ हीच माझ्या आयुष्यातली सर्वात सुंदर भेट आहे.",
-    "signature": "With All My Love"
-  }
+
+  "startCelebrationAtZero": true
 }

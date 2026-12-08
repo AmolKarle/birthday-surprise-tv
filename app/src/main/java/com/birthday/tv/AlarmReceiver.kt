@@ -3,30 +3,27 @@ package com.birthday.tv
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.util.Log
 
 class AlarmReceiver : BroadcastReceiver() {
 
     override fun onReceive(
         context: Context,
-        intent: Intent
+        intent: Intent?
     ) {
-
-        ScheduleManager.markTriggered(context)
 
         val prefs = context.getSharedPreferences(
             "birthday",
             Context.MODE_PRIVATE
         )
 
-        val celebrationTime = prefs.getLong(
+        val targetTime = prefs.getLong(
             "celebrationTime",
-            System.currentTimeMillis()
+            0L
         )
 
         val countdownSeconds = prefs.getInt(
             "countdownSeconds",
-            0
+            120
         )
 
         val quickTest = prefs.getBoolean(
@@ -34,28 +31,56 @@ class AlarmReceiver : BroadcastReceiver() {
             false
         )
 
-        val serviceIntent = Intent(
-            context,
-            SurpriseService::class.java
-        ).apply {
+        if (targetTime <= 0L) return
 
-            putExtra(
-                "celebrationTime",
-                celebrationTime
-            )
-
-            putExtra(
-                "countdownSeconds",
-                countdownSeconds
-            )
-
-            putExtra(
-                "quickTest",
-                quickTest
-            )
+        if (
+            prefs.getString(
+                "scheduleStatus",
+                ""
+            ) != "SCHEDULED"
+        ) {
+            return
         }
 
+        ScheduleManager.markTriggered(context)
+
         try {
+
+            val config =
+                CelebrationConfig(context)
+
+            val serviceClass = if (
+                config.countdownMode == "corner" &&
+                countdownSeconds > 0
+            ) {
+
+                CountdownOverlayService::class.java
+
+            } else {
+
+                SurpriseService::class.java
+            }
+
+            val serviceIntent = Intent(
+                context,
+                serviceClass
+            ).apply {
+
+                putExtra(
+                    "celebrationTime",
+                    targetTime
+                )
+
+                putExtra(
+                    "countdownSeconds",
+                    countdownSeconds
+                )
+
+                putExtra(
+                    "quickTest",
+                    quickTest
+                )
+            }
 
             context.startForegroundService(
                 serviceIntent
@@ -63,18 +88,9 @@ class AlarmReceiver : BroadcastReceiver() {
 
         } catch (e: Exception) {
 
-            val error =
-                e.message ?: "Unable to start celebration"
-
             ScheduleManager.markError(
                 context,
-                error
-            )
-
-            Log.e(
-                "BirthdayTV",
-                "Unable to start surprise service",
-                e
+                e.message ?: "Alarm execution failed"
             )
         }
     }

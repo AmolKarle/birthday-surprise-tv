@@ -2,111 +2,282 @@ package com.birthday.tv
 
 import android.content.Context
 import android.media.MediaPlayer
+import android.media.AudioAttributes
+import android.os.Handler
+import android.os.Looper
 
 class MusicManager(
     private val context: Context,
-    private val config: CelebrationConfig,
-    private val media: MediaManager
+    private val config: CelebrationConfig
 ) {
 
-    private var player: MediaPlayer? = null
-    private var index = 0
-    private var volume = config.musicVolume
-    private var released = false
+    private val storage =
+        StorageManager(context)
 
-    private val countdownName =
-        config.music.optString(
+    private val media =
+        MediaManager(context, config)
+
+    private val handler =
+        Handler(Looper.getMainLooper())
+
+    private var player: MediaPlayer? = null
+
+    private var playlist = emptyList<String>()
+
+    private var index = 0
+
+    private var generation = 0
+
+    private var currentVolume =
+        config.musicVolume
+
+    private var enabled =
+        config.music.optBoolean(
+            "enabled",
+            true
+        )
+
+    private fun countdownTrack(): String? {
+
+        val name = config.music.optString(
             "countdownTrack",
             "countdown.mp3"
         )
 
-    private val tracks = media.music.filterNot {
-        config.music.optBoolean(
-            "excludeCountdownTrackFromPlaylist", true
-        ) && it.substringAfterLast("/") == countdownName
-    }.ifEmpty { media.music }
+        return media.music.firstOrNull {
 
-    fun startCountdown() {
+            it.substringAfterLast("/")
+                .equals(
+                    name,
+                    ignoreCase = true
+                )
 
-        if (!config.music.optBoolean("enabled", true)) return
+        } ?: if (
+            config.music.optBoolean(
+                "fallbackToFirstTrack",
+                true
+            )
+        ) {
 
-        val track = media.music.firstOrNull {
-            it.substringAfterLast("/") == countdownName
-        } ?: media.music.firstOrNull()
+            media.music.firstOrNull()
 
-        if (track != null) {
-            play(track, true, 1)
+        } else {
+            null
         }
     }
 
-    fun startPlaylist() {
+    fun playCountdown() {
 
-        if (!config.music.optBoolean("enabled", true)) return
-        if (tracks.isEmpty()) return
+        stop()
+
+        if (!enabled) return
+
+        val track = countdownTrack()
+            ?: return
+
+        currentVolume =
+            config.musicVolume
+
+        playTrack(
+            track,
+            true
+        )
+    }
+
+    fun startCountdown() {
+        playCountdown()
+    }
+
+    fun playPlaylist() {
+
+        stop()
+
+        if (!enabled) return
+
+        val countdown = countdownTrack()
+
+        val tracks = if (
+            config.music.optBoolean(
+                "excludeCountdownTrackFromPlaylist",
+                true
+            )
+        ) {
+
+            media.music.filter {
+                it != countdown
+            }
+
+        } else {
+            media.music
+        }
+
+        playlist = tracks.ifEmpty {
+            media.music
+        }
+
+        if (
+            config.music.optBoolean(
+                "shuffle",
+                false
+            )
+        ) {
+
+            playlist = playlist.shuffled()
+        }
+
+        if (playlist.isEmpty()) return
 
         index = 0
+
+        currentVolume =
+            config.musicVolume
+
         playNext()
     }
 
-    private fun playNext(attempts: Int = tracks.size) {
+    fun startPlaylist() {
+        playPlaylist()
+    }
 
-        if (released || tracks.isEmpty() || attempts <= 0) return
+    private fun playNext(
+        failedCount: Int = 0
+    ) {
 
-        if (index >= tracks.size) {
+        if (playlist.isEmpty()) return
 
-            if (!config.music.optBoolean(
-                    "loopPlaylist", true
+        if (failedCount >= playlist.size) {
+            releasePlayer()
+            return
+        }
+
+        if (index >= playlist.size) {
+
+            if (
+                !config.music.optBoolean(
+                    "loopPlaylist",
+                    true
                 )
-            ) return
+            ) {
+                releasePlayer()
+                return
+            }
 
             index = 0
         }
 
-        play(tracks[index++], false, attempts)
+        val path = playlist[index++]
+
+        playTrack(
+            path,
+            false,
+            onComplete = {
+                playNext()
+            },
+            onError = {
+                playNext(failedCount + 1)
+            }
+        )
     }
 
-    private fun play(
+    private fun playTrack(
         path: String,
         loop: Boolean,
-        attempts: Int
+        onComplete: () -> Unit = {},
+        onError: () -> Unit = {}
     ) {
-
-        if (released) return
 
         releasePlayer()
 
+        val token = generation
+
         try {
 
+            val descriptor =
+                storage.openMediaDescriptor(path)
+                    ?: error(
+                        "Cannot open $path"
+                    )
+
             val mp = MediaPlayer()
+
             player = mp
 
-            context.assets.openFd(path).use { fd ->
+            descriptor.use { afd ->
 
-                mp.setDataSource(
-                    fd.fileDescriptor,
-                    fd.startOffset,
-                    fd.length
-                )
+                if (afd.declaredLength >= 0L) {
+
+                    mp.setDataSource(
+                        afd.fileDescriptor,
+                        afd.startOffset,
+                        afd.declaredLength
+                    )
+
+                } else {
+
+                    mp.setDataSource(
+                        afd.fileDescriptor
+                    )
+                }
             }
 
+            mp.setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(
+                        AudioAttributes.USAGE_MEDIA
+                    )
+                    .setContentType(
+                        AudioAttributes.CONTENT_TYPE_MUSIC
+                    )
+                    .build()
+            )
+
             mp.isLooping = loop
-            mp.setVolume(volume, volume)
 
             mp.setOnPreparedListener {
-                if (player === it && !released) {
-                    it.start()
+
+                if (
+                    player === mp &&
+                    generation == token
+                ) {
+
+                    mp.setVolume(
+                        currentVolume,
+                        currentVolume
+                    )
+
+                    mp.start()
                 }
             }
 
             mp.setOnCompletionListener {
-                if (player === it && !loop) playNext()
+
+                if (
+                    player === mp &&
+                    generation == token
+                ) {
+                    onComplete()
+                }
             }
 
-            mp.setOnErrorListener { failed, _, _ ->
+            mp.setOnErrorListener { _, _, _ ->
 
-                if (player === failed) {
+                if (
+                    player === mp &&
+                    generation == token
+                ) {
+
                     releasePlayer()
-                    if (!loop) playNext(attempts - 1)
+
+                    val nextToken = generation
+
+                    handler.post {
+
+                        if (
+                            generation == nextToken
+                        ) {
+                            onError()
+                        }
+                    }
                 }
 
                 true
@@ -114,45 +285,77 @@ class MusicManager(
 
             mp.prepareAsync()
 
-        } catch (e: Exception) {
+        } catch (_: Exception) {
 
             releasePlayer()
 
-            if (!loop) playNext(attempts - 1)
+            val nextToken = generation
+
+            handler.post {
+
+                if (
+                    generation == nextToken
+                ) {
+                    onError()
+                }
+            }
         }
     }
 
     fun lowerForVideo() {
-        setVolume(config.videoMusicVolume)
+
+        setVolume(
+            config.videoMusicVolume
+        )
     }
 
     fun restoreVolume() {
-        setVolume(config.musicVolume)
+
+        setVolume(
+            config.musicVolume
+        )
     }
 
     fun setVolume(value: Float) {
 
-        volume = value.coerceIn(0f, 1f)
+        currentVolume =
+            value.coerceIn(0f, 1f)
 
         try {
-            player?.setVolume(volume, volume)
+
+            player?.setVolume(
+                currentVolume,
+                currentVolume
+            )
+
         } catch (_: Exception) {
         }
     }
 
     private fun releasePlayer() {
 
-        try {
-            player?.release()
-        } catch (_: Exception) {
-        }
+        generation++
+
+        val oldPlayer = player
 
         player = null
+
+        try {
+
+            oldPlayer?.release()
+
+        } catch (_: Exception) {
+        }
     }
 
     fun stop() {
-        released = true
+
+        handler.removeCallbacksAndMessages(null)
+
         releasePlayer()
+
+        playlist = emptyList()
+
+        index = 0
     }
 }
-    

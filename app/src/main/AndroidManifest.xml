@@ -29,6 +29,12 @@
 
     <uses-permission
         android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    
+    <uses-permission
+        android:name="android.permission.INTERNET" />
+
+    <uses-permission
+        android:name="android.permission.ACCESS_NETWORK_STATE" />
 
     <application
         android:allowBackup="false"
@@ -80,6 +86,27 @@
 
         </service>
 
+        <service
+            android:name=".CountdownOverlayService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="User scheduled celebration countdown overlay" />
+
+        </service>
+
+        <service
+            android:name=".RemoteMonitorService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="User enabled remote celebration monitoring" />
+
+        </service>
     </application>
 
 </manifest>

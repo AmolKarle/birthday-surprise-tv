@@ -1,19 +1,75 @@
 package com.birthday.tv
 
-import android.app.*
+import android.app.Service
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.content.Context
 import android.content.Intent
 import android.graphics.PixelFormat
 import android.os.IBinder
 import android.provider.Settings
-import android.view.Gravity
 import android.view.WindowManager
 
 class SurpriseService : Service() {
 
-    private var windowManager: WindowManager? = null
-    private var celebrationView: CelebrationView? = null
+    companion object {
 
-    override fun onBind(intent: Intent?): IBinder? = null
+        const val CHANNEL_ID =
+            "birthday_celebration"
+
+        const val NOTIFICATION_ID = 2103
+    }
+
+    private lateinit var windowManager:
+        WindowManager
+
+    private var celebrationView:
+        CelebrationView? = null
+
+    override fun onBind(
+        intent: Intent?
+    ): IBinder? = null
+
+    override fun onCreate() {
+
+        super.onCreate()
+
+        windowManager = getSystemService(
+            Context.WINDOW_SERVICE
+        ) as WindowManager
+
+        val manager = getSystemService(
+            NotificationManager::class.java
+        )
+
+        manager.createNotificationChannel(
+            NotificationChannel(
+                CHANNEL_ID,
+                "Birthday Celebration",
+                NotificationManager.IMPORTANCE_LOW
+            )
+        )
+    }
+
+    private fun notification(): Notification {
+
+        return Notification.Builder(
+            this,
+            CHANNEL_ID
+        )
+            .setContentTitle(
+                "Birthday Surprise"
+            )
+            .setContentText(
+                "Celebration is running"
+            )
+            .setSmallIcon(
+                android.R.drawable.ic_media_play
+            )
+            .setOngoing(true)
+            .build()
+    }
 
     override fun onStartCommand(
         intent: Intent?,
@@ -21,35 +77,31 @@ class SurpriseService : Service() {
         startId: Int
     ): Int {
 
-        val manager = getSystemService(
-            NOTIFICATION_SERVICE
-        ) as NotificationManager
-
-        manager.createNotificationChannel(
-            NotificationChannel(
-                "birthday_surprise",
-                "Birthday Surprise",
-                NotificationManager.IMPORTANCE_LOW
-            )
+        startForeground(
+            NOTIFICATION_ID,
+            notification()
         )
-
-        val notification = Notification.Builder(
-            this,
-            "birthday_surprise"
-        )
-            .setContentTitle("Birthday Surprise TV")
-            .setContentText("Celebration is active")
-            .setSmallIcon(android.R.drawable.ic_dialog_info)
-            .setOngoing(true)
-            .build()
-
-        startForeground(101, notification)
 
         if (!Settings.canDrawOverlays(this)) {
 
             ScheduleManager.markError(
                 this,
-                "Overlay permission is missing."
+                "Overlay permission missing"
+            )
+
+            stopSelf()
+
+            return START_NOT_STICKY
+        }
+
+        val errors =
+            StorageManager(this).validateStorage()
+
+        if (errors.isNotEmpty()) {
+
+            ScheduleManager.markError(
+                this,
+                errors.joinToString("\n")
             )
 
             stopSelf()
@@ -58,48 +110,63 @@ class SurpriseService : Service() {
         }
 
         if (celebrationView != null) {
+
             return START_NOT_STICKY
         }
 
-        val targetTime = intent?.getLongExtra(
-            "celebrationTime",
-            System.currentTimeMillis()
-        ) ?: System.currentTimeMillis()
+        val targetTime =
+            intent?.getLongExtra(
+                "celebrationTime",
+                System.currentTimeMillis()
+            ) ?: System.currentTimeMillis()
 
         try {
-
-            windowManager = getSystemService(
-                WINDOW_SERVICE
-            ) as WindowManager
 
             val view = CelebrationView(
                 this,
                 targetTime
             ) {
 
-                ScheduleManager.markCompleted(this)
+                ScheduleManager.markCompleted(
+                    this
+                )
 
                 stopSelf()
             }
 
-            val params = WindowManager.LayoutParams(
-                WindowManager.LayoutParams.MATCH_PARENT,
-                WindowManager.LayoutParams.MATCH_PARENT,
-                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
-                    WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON,
-                PixelFormat.TRANSLUCENT
+            celebrationView = view
+
+            val params =
+                WindowManager.LayoutParams(
+
+                    WindowManager.LayoutParams.MATCH_PARENT,
+
+                    WindowManager.LayoutParams.MATCH_PARENT,
+
+                    WindowManager.LayoutParams
+                        .TYPE_APPLICATION_OVERLAY,
+
+                    WindowManager.LayoutParams
+                        .FLAG_LAYOUT_IN_SCREEN or
+
+                        WindowManager.LayoutParams
+                            .FLAG_KEEP_SCREEN_ON,
+
+                    PixelFormat.TRANSLUCENT
+                )
+
+            windowManager.addView(
+                view,
+                params
             )
 
-            params.gravity = Gravity.CENTER
-
-            windowManager?.addView(view, params)
-
-            celebrationView = view
+            view.isFocusableInTouchMode = true
 
             view.requestFocus()
 
-            ScheduleManager.markOverlayStarted(this)
+            ScheduleManager.markOverlayStarted(
+                this
+            )
 
             view.start()
 
@@ -107,7 +174,7 @@ class SurpriseService : Service() {
 
             ScheduleManager.markError(
                 this,
-                e.message ?: "Unable to display celebration"
+                e.message ?: "Celebration failed"
             )
 
             stopSelf()
@@ -123,14 +190,14 @@ class SurpriseService : Service() {
             view.stop()
 
             try {
-                windowManager?.removeView(view)
+
+                windowManager.removeView(view)
+
             } catch (_: Exception) {
             }
         }
 
         celebrationView = null
-
-        stopForeground(STOP_FOREGROUND_REMOVE)
 
         super.onDestroy()
     }

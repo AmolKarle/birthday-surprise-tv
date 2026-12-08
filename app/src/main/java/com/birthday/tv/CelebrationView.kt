@@ -20,7 +20,7 @@ class CelebrationView(
 
     private val config = CelebrationConfig(context)
     private val media = MediaManager(context, config)
-    private val music = MusicManager(context, config, media)
+    private val music = MusicManager(context, config)
 
     private val scenes = media.buildScenes()
 

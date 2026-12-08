@@ -39,11 +39,12 @@ class CelebrationView(
 
     private val content = FrameLayout(context)
 
-    private val burgundy = Color.parseColor("#641F3D")
-    private val dark = Color.parseColor("#291521")
-    private val ivory = Color.parseColor("#FFF5EA")
-    private val gold = Color.parseColor("#E9C98B")
-    private val rose = Color.parseColor("#D89BAA")
+    private var activeTheme = ThemeManager.getTheme(if (config.mixedTheme) "mixed" else config.selectedTheme)
+    private val burgundy get() = activeTheme.gradient
+    private val dark get() = activeTheme.background
+    private val ivory get() = activeTheme.text
+    private val gold get() = activeTheme.primary
+    private val rose get() = activeTheme.secondary
 
     init {
 
@@ -68,7 +69,7 @@ class CelebrationView(
         if (stopped) return
 
         if (targetTime > System.currentTimeMillis()) {
-            music.startCountdown()
+            if (config.fullscreen.optBoolean("playMusic", true)) music.startCountdown()
             showCountdown()
         } else {
             showOpening()
@@ -90,6 +91,7 @@ class CelebrationView(
 
         releaseVideo()
         content.removeAllViews()
+        if (config.mixedTheme) activeTheme = ThemeManager.getNextTheme(activeTheme)
         content.background = background()
     }
 
@@ -148,8 +150,9 @@ class CelebrationView(
 
     private fun addParticles() {
 
+        if (!config.theme.optBoolean("backgroundAnimation", true)) return
         content.addView(
-            ParticleView(context),
+            AnimatedBackgroundView(context, activeTheme),
             LayoutParams(
                 LayoutParams.MATCH_PARENT,
                 LayoutParams.MATCH_PARENT
@@ -160,26 +163,26 @@ class CelebrationView(
     private fun showCountdown() {
 
         clearScene()
-        addParticles()
+        if (config.fullscreen.optBoolean("showParticles", true)) addParticles()
 
         val layout = centerLayout()
 
         layout.addView(
             text(
-                "A BEAUTIFUL MOMENT IS COMING",
+                config.fullscreen.optString("title", "A BEAUTIFUL MOMENT IS COMING"),
                 20f,
                 gold
             )
         )
 
-        val timer = text("02:00", 90f)
+        val timer = text("", 90f)
 
         layout.addView(timer)
 
-        layout.addView(text("♡", 56f, rose))
+        if (config.fullscreen.optBoolean("showHearts", true)) layout.addView(text("♡", 56f, rose))
 
         layout.addView(
-            text("Our Beautiful Journey", 28f, gold)
+            text(config.fullscreen.optString("subtitle", "Our Beautiful Journey"), 28f, gold)
         )
 
         fun tick() {
@@ -203,6 +206,9 @@ class CelebrationView(
                 seconds % 60
             )
 
+            val pulse = if (seconds <= config.heartbeatLastSeconds) (1f + 0.06f * kotlin.math.sin(remaining / 100.0).toFloat()) else 1f
+            timer.scaleX = pulse
+            timer.scaleY = pulse
             handler.postDelayed({ tick() }, 100)
         }
 

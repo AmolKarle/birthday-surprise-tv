@@ -281,7 +281,7 @@ class MainActivity : Activity() {
 
         right.addView(
             label(
-                "Available quotes: ${config.quoteList.size}",
+                "Available quotes: ${config.quoteList().size}",
                 17f
             )
         )

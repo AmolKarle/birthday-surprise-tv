@@ -170,62 +170,21 @@ class CelebrationConfig(
             ?: loadBuiltIn(path)
     }
 
-    val countdownSeconds: Int
-        get() = countdown.optInt(
-            "durationSeconds",
-            celebration.optInt(
-                "countdownSeconds",
-                120
-            )
-        ).coerceIn(0, 86400)
-
-    val countdownMode: String
-        get() = countdown.optString(
-            "displayMode",
-            "corner"
-        )
-
-    val countdownPosition: String
-        get() = countdown.optString(
-            "position",
-            "top-right"
-        )
-
-    val countdownSize: String
-        get() = countdown.optString(
-            "size",
-            "medium"
-        )
-
-    val countdownOpacity: Float
-        get() = countdown.optDouble(
-            "opacity",
-            0.95
-        ).toFloat().coerceIn(0.2f, 1f)
-
-    val countdownTitle: String
-        get() = countdown.optString(
-            "title",
-            "A Special Moment"
-        )
-
-    val countdownShowTitle: Boolean
-        get() = countdown.optBoolean(
-            "showTitle",
-            true
-        )
-
-    val countdownShowHearts: Boolean
-        get() = countdown.optBoolean(
-            "showHearts",
-            true
-        )
-
-    val heartbeatLastSeconds: Int
-        get() = countdown.optInt(
-            "heartbeatLastSeconds",
-            10
-        ).coerceIn(0, 60)
+    val corner = countdown.optJSONObject("corner") ?: JSONObject()
+    val fullscreen = countdown.optJSONObject("fullscreen") ?: JSONObject()
+    val cornerSeconds: Int
+        get() = if (countdown.optBoolean("enabled", true) && corner.optBoolean("enabled", true)) corner.optInt("durationSeconds", 120).coerceIn(0, 43200) else 0
+    val fullscreenSeconds: Int
+        get() = if (countdown.optBoolean("enabled", true) && fullscreen.optBoolean("enabled", true)) fullscreen.optInt("durationSeconds", 60).coerceIn(0, 43200) else 0
+    val countdownSeconds: Int get() = cornerSeconds + fullscreenSeconds
+    val countdownMode: String get() = if (cornerSeconds > 0) "corner" else "fullscreen"
+    val countdownPosition: String get() = corner.optString("position", countdown.optString("position", "top-right"))
+    val countdownSize: String get() = corner.optString("size", countdown.optString("size", "medium"))
+    val countdownOpacity: Float get() = corner.optDouble("opacity", 0.95).toFloat().coerceIn(0.2f, 1f)
+    val countdownTitle: String get() = corner.optString("title", "A Special Moment")
+    val countdownShowTitle: Boolean get() = corner.optBoolean("showTitle", true)
+    val countdownShowHearts: Boolean get() = corner.optBoolean("showHearts", true)
+    val heartbeatLastSeconds: Int get() = fullscreen.optInt("heartbeatLastSeconds", 10).coerceIn(0, 60)
 
     val openingSeconds: Int
         get() = celebration.optInt(

@@ -488,6 +488,7 @@ class CelebrationView(
         )
 
         var finished = false
+        var prepared = false
         var surface: Surface? = null
 
         val finishClip: () -> Unit = {
@@ -562,13 +563,11 @@ class CelebrationView(
                             }
 
                             mp.start()
+                            prepared = true
 
                             fade(texture)
 
-                            handler.postDelayed(
-                                { finishClip() },
-                                scene.durationMs
-                            )
+                            // Full video playback: advance only on completion or error.
                         }
 
                         player.setOnCompletionListener {
@@ -612,13 +611,7 @@ class CelebrationView(
 
             if (!finished && !stopped) {
 
-                val playing = try {
-                    videoPlayer?.isPlaying == true
-                } catch (_: Exception) {
-                    false
-                }
-
-                if (!playing) finishClip()
+                if (!prepared) finishClip()
             }
 
         }, 8000)
@@ -633,42 +626,63 @@ class CelebrationView(
 
         val layout = centerLayout()
 
-        val collage = LinearLayout(context).apply {
-            gravity = Gravity.CENTER
-            orientation = LinearLayout.HORIZONTAL
+        val photos = media.photos.shuffled()
+        val perPage = 4
+        val pages = photos.chunked(perPage)
+        val pageMs = 4500L
+        val film = FrameLayout(context)
+        val filmHeight = (resources.displayMetrics.heightPixels * 0.34f).toInt()
+        if (pages.isNotEmpty()) {
+            layout.addView(film, LinearLayout.LayoutParams(-1, filmHeight))
         }
 
-        media.photos.shuffled().take(5).forEach { path ->
-
-            decodePhoto(path)?.let { bitmap ->
-
+        fun showFilmPage(index: Int) {
+            if (stopped || index >= pages.size) return
+            film.removeAllViews()
+            val strip = LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                setBackgroundColor(Color.rgb(18, 15, 20))
+                setPadding(8, 4, 8, 4)
+            }
+            fun sprockets(): LinearLayout = LinearLayout(context).apply {
+                gravity = Gravity.CENTER
+                repeat(20) {
+                    addView(View(context).apply {
+                        setBackgroundColor(Color.rgb(225, 207, 175))
+                    }, LinearLayout.LayoutParams(0, 9, 1f).apply {
+                        setMargins(5, 4, 5, 4)
+                    })
+                }
+            }
+            strip.addView(sprockets())
+            val row = LinearLayout(context).apply { gravity = Gravity.CENTER }
+            strip.addView(row, LinearLayout.LayoutParams(-1, 0, 1f))
+            pages[index].forEach { path ->
                 val image = ImageView(context).apply {
-
-                    setImageBitmap(bitmap)
-                    scaleType = ImageView.ScaleType.CENTER_CROP
-                    setPadding(4, 4, 4, 4)
-                    setBackgroundColor(ivory)
+                    scaleType = ImageView.ScaleType.FIT_CENTER
+                    setBackgroundColor(Color.BLACK)
+                    decodePhoto(path)?.let { setImageBitmap(it) }
                 }
-
-                val size = (
-                    resources.displayMetrics.widthPixels /
-                        8
-                ).coerceAtLeast(80)
-
-                val params = LinearLayout.LayoutParams(
-                    size,
-                    size
-                ).apply {
-                    setMargins(6, 6, 6, 6)
-                }
-
-                collage.addView(image, params)
-
-                fade(image)
+                row.addView(image, LinearLayout.LayoutParams(0, -1, 1f).apply {
+                    setMargins(5, 4, 5, 4)
+                })
+            }
+            strip.addView(sprockets())
+            film.addView(strip, LayoutParams(-1, -1))
+            strip.translationX = resources.displayMetrics.widthPixels * 0.35f
+            strip.alpha = 0f
+            strip.animate().translationX(0f).alpha(1f).setDuration(850L).start()
+            if (index + 1 < pages.size) {
+                handler.postDelayed({
+                    if (!stopped) {
+                        strip.animate().translationX(-resources.displayMetrics.widthPixels * 0.25f)
+                            .alpha(0f).setDuration(550L).start()
+                    }
+                }, pageMs - 550L)
+                handler.postDelayed({ showFilmPage(index + 1) }, pageMs)
             }
         }
-
-        layout.addView(collage)
+        if (pages.isNotEmpty()) showFilmPage(0)
 
         layout.addView(
             text(
@@ -702,7 +716,7 @@ class CelebrationView(
 
         layout.addView(text(message, 32f, gold))
 
-        val duration = config.finaleSeconds * 1000L
+        val duration = maxOf(config.finaleSeconds * 1000L, pages.size * pageMs + 4000L)
 
         handler.postDelayed({
 

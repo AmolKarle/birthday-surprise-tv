@@ -664,7 +664,7 @@ class MainActivity : Activity() {
                 (if (alarm) "Granted" else "Required")
 
         statusText.text =
-            ScheduleManager.getStatus(this) + "\nRemote monitoring: " +
+            ScheduleManager.getStatus(this) + "\nMedia source: " + StorageManager(this).getFolderName() + "\nMedia warning: " + (prefs.getString("mediaWarning", "").orEmpty().ifBlank { "None" }) + "\nRemote monitoring: " +
                 (if (getSharedPreferences("birthday_remote", MODE_PRIVATE).getBoolean("monitor_running", false)) "Running" else "Stopped")
     }
 

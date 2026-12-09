@@ -17,6 +17,38 @@ class CelebrationView(
 ) : FrameLayout(context) {
 
     private val handler = Handler(Looper.getMainLooper())
+    private val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
+    private var focusHeld = false
+    private val audioFocusRequest = android.media.AudioFocusRequest.Builder(android.media.AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+        .setAudioAttributes(android.media.AudioAttributes.Builder()
+            .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
+            .setContentType(android.media.AudioAttributes.CONTENT_TYPE_MUSIC)
+            .build())
+        .setOnAudioFocusChangeListener({ change ->
+            if (change == android.media.AudioManager.AUDIOFOCUS_LOSS ||
+                change == android.media.AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) {
+                music.setVolume(0f)
+                runCatching { videoPlayer?.setVolume(0f, 0f) }
+            } else if (change == android.media.AudioManager.AUDIOFOCUS_GAIN) {
+                if (videoPlayer != null) music.lowerForVideo() else music.restoreVolume()
+                val volume = if (config.videos.optBoolean("originalAudio", true)) 1f else 0f
+                runCatching { videoPlayer?.setVolume(volume, volume) }
+            }
+        }, handler)
+        .build()
+
+    private fun acquireAudioFocus() {
+        if (focusHeld) return
+        focusHeld = runCatching {
+            audioManager.requestAudioFocus(audioFocusRequest) == android.media.AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+        }.getOrDefault(false)
+    }
+
+    private fun releaseAudioFocus() {
+        if (!focusHeld) return
+        runCatching { audioManager.abandonAudioFocusRequest(audioFocusRequest) }
+        focusHeld = false
+    }
 
     private val config = CelebrationConfig(context)
     private val media = MediaManager(context, config)
@@ -70,6 +102,7 @@ class CelebrationView(
     fun start() {
 
         if (stopped) return
+        acquireAudioFocus()
 
         if (targetTime > System.currentTimeMillis()) {
             if (config.fullscreen.optBoolean("playMusic", true)) music.startCountdown()
@@ -717,6 +750,7 @@ class CelebrationView(
 
         releaseVideo()
         music.stop()
+        releaseAudioFocus()
 
         content.removeAllViews()
     }

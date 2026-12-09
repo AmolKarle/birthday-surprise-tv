@@ -74,7 +74,7 @@ class CelebrationView(
 
     private val content = FrameLayout(context)
 
-    private var activeTheme = ThemeManager.getTheme(if (config.mixedTheme) "mixed" else config.selectedTheme)
+    private val activeTheme = ThemeManager.getTheme("romantic_hearts")
     private val burgundy get() = activeTheme.gradient
     private val dark get() = activeTheme.background
     private val ivory get() = activeTheme.text
@@ -127,8 +127,8 @@ class CelebrationView(
 
         releaseVideo()
         content.removeAllViews()
-        if (config.mixedTheme) activeTheme = ThemeManager.getNextTheme(activeTheme)
         content.background = background()
+        content.addView(CinematicLightView(context), LayoutParams(-1, -1))
     }
 
     private fun text(
@@ -146,10 +146,11 @@ class CelebrationView(
             gravity = Gravity.CENTER
 
             typeface = Typeface.create(
-                "sans-serif-light",
+                "serif",
                 Typeface.NORMAL
             )
 
+            setShadowLayer(5f, 0f, 2f, Color.argb(150, 25, 8, 18))
             setPadding(24, 8, 24, 8)
         }
     }
@@ -211,7 +212,10 @@ class CelebrationView(
             )
         )
 
-        val timer = text("", 90f)
+        val timer = text("", 90f, gold).apply {
+            setShadowLayer(18f, 0f, 0f, rose)
+            typeface = Typeface.create("serif", Typeface.BOLD)
+        }
 
         layout.addView(timer)
 
@@ -262,9 +266,11 @@ class CelebrationView(
 
         val layout = centerLayout()
 
-        layout.addView(text("🎂", 72f))
+        layout.addView(text("♡", 72f, rose))
 
-        val title = text(message, 46f, gold)
+        val title = text(config.celebration.optString("title", message), 46f, gold).apply {
+            setShadowLayer(12f, 0f, 0f, rose)
+        }
 
         layout.addView(title)
 
@@ -355,7 +361,7 @@ class CelebrationView(
         val backdrop = ImageView(context).apply {
             setImageBitmap(bitmap)
             scaleType = ImageView.ScaleType.CENTER_CROP
-            alpha = 0.22f
+            alpha = 0.14f
         }
 
         content.addView(
@@ -371,10 +377,18 @@ class CelebrationView(
             setPadding(28, 20, 28, 20)
         }
 
-        content.addView(
-            image,
-            LayoutParams(-1, -1)
-        )
+        val frame = FrameLayout(context).apply {
+            background = GradientDrawable().apply {
+                setColor(Color.argb(100, 35, 12, 26))
+                setStroke(2, gold)
+                cornerRadius = 12f
+            }
+            setPadding(8, 8, 8, 8)
+        }
+        content.addView(frame, LayoutParams(-1, -1).apply {
+            setMargins(48, 24, 48, 24)
+        })
+        frame.addView(image, LayoutParams(-1, -1))
 
         when (Random.nextInt(7)) {
 
@@ -406,7 +420,7 @@ class CelebrationView(
 
             3 -> {
                 image.translationY = 100f
-                image.rotation = -3f
+                image.rotation = -1.5f
                 image.alpha = 0f
                 image.animate().translationY(0f).rotation(0f).alpha(1f).setDuration(1100L).start()
             }
@@ -445,7 +459,7 @@ class CelebrationView(
 
         val theme = quote?.optString("theme", "burgundy")
 
-        val light = theme == "ivory" || theme == "rose"
+        val light = false
 
         if (light) {
             content.background = background(
@@ -688,7 +702,7 @@ class CelebrationView(
             film.removeAllViews()
             val strip = LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
-                setBackgroundColor(Color.rgb(18, 15, 20))
+                setBackgroundColor(Color.rgb(35, 15, 28))
                 setPadding(8, 4, 8, 4)
             }
             fun sprockets(): LinearLayout = LinearLayout(context).apply {
@@ -761,7 +775,8 @@ class CelebrationView(
             )
         )
 
-        layout.addView(text(message, 32f, gold))
+        layout.addView(text(config.celebration.optString("title", message), 32f, gold))
+        layout.addView(text(config.finale.optString("signature", "With All My Love"), 18f, rose))
 
         val duration = maxOf(config.finaleSeconds * 1000L, pages.size * pageMs + 4000L)
 
@@ -850,6 +865,23 @@ class CelebrationView(
             }
         }
         return true
+    }
+
+    private class CinematicLightView(context: Context) : View(context) {
+        private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        override fun onDraw(canvas: Canvas) {
+            super.onDraw(canvas)
+            if (width == 0 || height == 0) return
+            val w = width.toFloat()
+            val h = height.toFloat()
+            paint.shader = RadialGradient(w * 0.22f, h * 0.18f, w * 0.65f,
+                intArrayOf(Color.argb(70, 218, 145, 130), Color.TRANSPARENT), null, Shader.TileMode.CLAMP)
+            canvas.drawRect(0f, 0f, w, h, paint)
+            paint.shader = RadialGradient(w * 0.5f, h * 0.5f, w * 0.62f,
+                intArrayOf(Color.TRANSPARENT, Color.argb(125, 10, 3, 12)), floatArrayOf(0.45f, 1f), Shader.TileMode.CLAMP)
+            canvas.drawRect(0f, 0f, w, h, paint)
+            paint.shader = null
+        }
     }
 
     private class ParticleView(

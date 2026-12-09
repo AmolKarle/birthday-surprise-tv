@@ -420,9 +420,8 @@ class CelebrationView(
 
             3 -> {
                 image.translationY = 100f
-                image.rotation = -1.5f
                 image.alpha = 0f
-                image.animate().translationY(0f).rotation(0f).alpha(1f).setDuration(1100L).start()
+                image.animate().translationY(0f).alpha(1f).setDuration(1100L).start()
             }
             4 -> {
                 image.scaleX = 1.12f

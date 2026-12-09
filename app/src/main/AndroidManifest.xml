@@ -36,9 +36,13 @@
     <uses-permission
         android:name="android.permission.ACCESS_NETWORK_STATE" />
 
+    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
     <application
         android:allowBackup="false"
         android:label="Birthday Surprise TV"
+        android:icon="@drawable/ic_birthday"
+        android:roundIcon="@drawable/ic_birthday"
+        android:banner="@drawable/banner_birthday"
         android:theme="@android:style/Theme.Material.NoActionBar"
         android:supportsRtl="true">
 

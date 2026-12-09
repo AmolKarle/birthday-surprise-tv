@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - main
+      - feature/v2.1-complete
 
 permissions:
   contents: read
@@ -70,7 +71,7 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: BirthdaySurpriseTV-v2.0
-          path: output/BirthdaySurpriseTV-v2.0.apk
+          name: BirthdaySurpriseTV-v2.1
+          path: output/BirthdaySurpriseTV-v2.1.apk
           retention-days: 7
           if-no-files-found: error

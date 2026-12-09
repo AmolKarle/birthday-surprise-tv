@@ -22,13 +22,14 @@ class MediaReader(context: Context) {
                 inJustDecodeBounds = true
             }
 
-            storage.openInputStream(path)?.use {
+            val boundsStream = storage.openInputStream(path) ?: return null
+            boundsStream.use {
                 BitmapFactory.decodeStream(
                     it,
                     null,
                     bounds
                 )
-            } ?: return null
+            }
 
             if (
                 bounds.outWidth <= 0 ||

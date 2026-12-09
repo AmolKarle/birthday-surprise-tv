@@ -133,7 +133,7 @@ class RemoteMonitorService : Service() {
         return START_NOT_STICKY
     }
 
-    private val pollTask = object : Runnable {
+    private val pollTask: Runnable = object : Runnable {
 
         override fun run() {
 
@@ -248,12 +248,8 @@ class RemoteMonitorService : Service() {
 
                         if (running) {
 
-                            handler.removeCallbacks(
-                                pollTask
-                            )
-
-                            handler.postDelayed(
-                                pollTask,
+                            handler.removeCallbacks(this)
+                            handler.postDelayed(this,
                                 delay
                             )
                         }

@@ -106,6 +106,7 @@ object ScheduleManager {
                 .putBoolean("quickTest", quickTest)
                 .putString("scheduleStatus", "SCHEDULED")
                 .remove("lastError")
+                .remove("mediaWarning")
                 .remove("lastTriggered")
                 .remove("lastOverlayStarted")
                 .commit()
@@ -249,7 +250,6 @@ object ScheduleManager {
     ) {
 
         prefs(context).edit()
-            .remove("scheduledTime")
             .putString("scheduleStatus", "FAILED")
             .putString("lastError", message)
             .apply()

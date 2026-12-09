@@ -97,17 +97,9 @@ class SurpriseService : Service() {
         val errors =
             StorageManager(this).validateStorage()
 
-        if (errors.isNotEmpty()) {
-
-            ScheduleManager.markError(
-                this,
-                errors.joinToString("\n")
-            )
-
-            stopSelf()
-
-            return START_NOT_STICKY
-        }
+        getSharedPreferences("birthday", MODE_PRIVATE).edit()
+            .putString("mediaWarning", errors.joinToString("\n"))
+            .apply()
 
         if (celebrationView != null) {
 

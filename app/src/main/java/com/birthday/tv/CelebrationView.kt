@@ -20,7 +20,7 @@ class CelebrationView(
 
     private val config = CelebrationConfig(context)
     private val media = MediaManager(context, config)
-    private val music = MusicManager(context, config, media)
+    private val music = MusicManager(context, config)
 
     private val scenes = media.buildScenes()
 
@@ -34,16 +34,20 @@ class CelebrationView(
 
     private var sceneIndex = 0
     private var stopped = false
+    private var exitDeadline = 0L
+    private var exitPrompt: TextView? = null
+    private val dismissExitPrompt = Runnable { clearExitPrompt() }
 
     private var videoPlayer: MediaPlayer? = null
 
     private val content = FrameLayout(context)
 
-    private val burgundy = Color.parseColor("#641F3D")
-    private val dark = Color.parseColor("#291521")
-    private val ivory = Color.parseColor("#FFF5EA")
-    private val gold = Color.parseColor("#E9C98B")
-    private val rose = Color.parseColor("#D89BAA")
+    private var activeTheme = ThemeManager.getTheme(if (config.mixedTheme) "mixed" else config.selectedTheme)
+    private val burgundy get() = activeTheme.gradient
+    private val dark get() = activeTheme.background
+    private val ivory get() = activeTheme.text
+    private val gold get() = activeTheme.primary
+    private val rose get() = activeTheme.secondary
 
     init {
 
@@ -68,7 +72,7 @@ class CelebrationView(
         if (stopped) return
 
         if (targetTime > System.currentTimeMillis()) {
-            music.startCountdown()
+            if (config.fullscreen.optBoolean("playMusic", true)) music.startCountdown()
             showCountdown()
         } else {
             showOpening()
@@ -90,6 +94,7 @@ class CelebrationView(
 
         releaseVideo()
         content.removeAllViews()
+        if (config.mixedTheme) activeTheme = ThemeManager.getNextTheme(activeTheme)
         content.background = background()
     }
 
@@ -148,8 +153,9 @@ class CelebrationView(
 
     private fun addParticles() {
 
+        if (!config.theme.optBoolean("backgroundAnimation", true)) return
         content.addView(
-            ParticleView(context),
+            AnimatedBackgroundView(context, activeTheme),
             LayoutParams(
                 LayoutParams.MATCH_PARENT,
                 LayoutParams.MATCH_PARENT
@@ -160,26 +166,26 @@ class CelebrationView(
     private fun showCountdown() {
 
         clearScene()
-        addParticles()
+        if (config.fullscreen.optBoolean("showParticles", true)) addParticles()
 
         val layout = centerLayout()
 
         layout.addView(
             text(
-                "A BEAUTIFUL MOMENT IS COMING",
+                config.fullscreen.optString("title", "A BEAUTIFUL MOMENT IS COMING"),
                 20f,
                 gold
             )
         )
 
-        val timer = text("02:00", 90f)
+        val timer = text("", 90f)
 
         layout.addView(timer)
 
-        layout.addView(text("♡", 56f, rose))
+        if (config.fullscreen.optBoolean("showHearts", true)) layout.addView(text("♡", 56f, rose))
 
         layout.addView(
-            text("Our Beautiful Journey", 28f, gold)
+            text(config.fullscreen.optString("subtitle", "Our Beautiful Journey"), 28f, gold)
         )
 
         fun tick() {
@@ -203,6 +209,9 @@ class CelebrationView(
                 seconds % 60
             )
 
+            val pulse = if (seconds <= config.heartbeatLastSeconds) (1f + 0.06f * kotlin.math.sin(remaining / 100.0).toFloat()) else 1f
+            timer.scaleX = pulse
+            timer.scaleY = pulse
             handler.postDelayed({ tick() }, 100)
         }
 
@@ -277,39 +286,10 @@ class CelebrationView(
         }
     }
 
-    private fun decodePhoto(path: String): Bitmap? {
+    private val mediaReader = MediaReader(context)
 
-        return try {
-
-            val bounds = BitmapFactory.Options().apply {
-                inJustDecodeBounds = true
-            }
-
-            context.assets.open(path).use {
-                BitmapFactory.decodeStream(it, null, bounds)
-            }
-
-            var sample = 1
-
-            while (
-                bounds.outWidth / sample > 1920 ||
-                bounds.outHeight / sample > 1920
-            ) {
-                sample *= 2
-            }
-
-            val options = BitmapFactory.Options().apply {
-                inSampleSize = sample
-            }
-
-            context.assets.open(path).use {
-                BitmapFactory.decodeStream(it, null, options)
-            }
-
-        } catch (_: Exception) {
-            null
-        }
-    }
+    private fun decodePhoto(path: String): Bitmap? =
+        mediaReader.loadBitmap(path)
 
     private fun showPhoto(scene: CelebrationScene) {
 
@@ -515,14 +495,7 @@ class CelebrationView(
 
                         player.setSurface(surface)
 
-                        context.assets.openFd(scene.path).use {
-
-                            player.setDataSource(
-                                it.fileDescriptor,
-                                it.startOffset,
-                                it.length
-                            )
-                        }
+                        mediaReader.setVideoSource(player, scene.path)
 
                         if (!config.videos.optBoolean(
                                 "originalAudio", true
@@ -738,6 +711,7 @@ class CelebrationView(
     fun stop() {
 
         stopped = true
+        clearExitPrompt()
 
         handler.removeCallbacksAndMessages(null)
 
@@ -747,20 +721,39 @@ class CelebrationView(
         content.removeAllViews()
     }
 
+    private fun clearExitPrompt() {
+        handler.removeCallbacks(dismissExitPrompt)
+        exitPrompt?.let { removeView(it) }
+        exitPrompt = null
+        exitDeadline = 0L
+    }
+
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-
-        if (
-            event.keyCode == KeyEvent.KEYCODE_BACK &&
-            event.action == KeyEvent.ACTION_UP
-        ) {
-
-            stop()
-            onFinished()
-
-            return true
+        if (event.keyCode != KeyEvent.KEYCODE_BACK) return super.dispatchKeyEvent(event)
+        if (event.action == KeyEvent.ACTION_UP && !event.isCanceled && !stopped) {
+            val now = android.os.SystemClock.elapsedRealtime()
+            if (exitPrompt != null && now < exitDeadline) {
+                stop()
+                onFinished()
+            } else {
+                clearExitPrompt()
+                exitDeadline = now + 5000L
+                val prompt = text("Press Back again to exit the celebration", 20f, Color.WHITE).apply {
+                    background = GradientDrawable().apply {
+                        setColor(Color.parseColor("#E6291521"))
+                        cornerRadius = 16f * resources.displayMetrics.density
+                    }
+                    isFocusable = false
+                    isClickable = false
+                }
+                exitPrompt = prompt
+                addView(prompt, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
+                    bottomMargin = (32 * resources.displayMetrics.density).toInt()
+                })
+                handler.postDelayed(dismissExitPrompt, 5000L)
+            }
         }
-
-        return super.dispatchKeyEvent(event)
+        return true
     }
 
     private class ParticleView(

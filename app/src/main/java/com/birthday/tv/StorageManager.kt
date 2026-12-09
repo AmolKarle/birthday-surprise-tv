@@ -45,7 +45,7 @@ class StorageManager(context: Context) {
         } catch (_: Exception) { null }
     }
     fun isUsbAccessible(): Boolean = getUsbRoot() != null
-    fun getFolderName(): String = if (isUsbSelected()) getUsbRoot()?.name ?: "USB unavailable" else "Built-in assets"
+    fun getFolderName(): String = if (isUsbSelected()) getUsbRoot()?.name ?: "Built-in assets (USB unavailable)" else "Built-in assets"
     private fun findUsbFile(path: String): DocumentFile? {
         var current = getUsbRoot() ?: return null
         val parts = path.split("/").filter { it.isNotBlank() }
@@ -55,7 +55,7 @@ class StorageManager(context: Context) {
     }
     fun listFiles(folder: String, extensions: Set<String>): List<String> {
         return try {
-            val names = if (isUsbSelected()) {
+            val names = if (isUsbSelected() && isUsbAccessible()) {
                 val directory = findUsbFile(folder) ?: return emptyList()
                 directory.listFiles().filter { it.isFile && it.canRead() }.mapNotNull { it.name }
             } else appContext.assets.list(folder).orEmpty().toList()
@@ -64,7 +64,7 @@ class StorageManager(context: Context) {
     }
     fun openInputStream(path: String): InputStream? {
         return try {
-            if (isUsbSelected()) {
+            if (isUsbSelected() && isUsbAccessible()) {
                 val file = findUsbFile(path) ?: return null
                 if (file.uri.scheme == "file") File(file.uri.path!!).inputStream() else appContext.contentResolver.openInputStream(file.uri)
             } else appContext.assets.open(path)
@@ -72,7 +72,7 @@ class StorageManager(context: Context) {
     }
     fun openMediaDescriptor(path: String): AssetFileDescriptor? {
         return try {
-            if (isUsbSelected()) {
+            if (isUsbSelected() && isUsbAccessible()) {
                 val file = findUsbFile(path) ?: return null
                 if (file.uri.scheme == "file") AssetFileDescriptor(android.os.ParcelFileDescriptor.open(File(file.uri.path!!), android.os.ParcelFileDescriptor.MODE_READ_ONLY), 0, file.length()) else appContext.contentResolver.openAssetFileDescriptor(file.uri, "r")
             } else appContext.assets.openFd(path)
@@ -82,7 +82,6 @@ class StorageManager(context: Context) {
         openInputStream(path)?.bufferedReader()?.use { it.readText() }
     } catch (_: Exception) { null }
     fun validateStorage(): List<String> {
-        if (isUsbSelected() && !isUsbAccessible()) return listOf("USB folder is unavailable. Connect the pen drive and select it again.")
         if (listFiles("photos", setOf("jpg","jpeg","png","webp")).isEmpty() &&
             listFiles("videos", setOf("mp4","m4v","webm")).isEmpty()) return listOf("No supported photos or videos found.")
         return emptyList()

@@ -57,14 +57,30 @@ class MediaReader(context: Context) {
                     Bitmap.Config.ARGB_8888
             }
 
-            storage.openInputStream(path)?.use {
+            val bitmap = storage.openInputStream(path)?.use {
 
                 BitmapFactory.decodeStream(
                     it,
                     null,
                     options
                 )
+            } ?: return null
+            val orientation = runCatching {
+                storage.openInputStream(path)?.use { stream ->
+                    android.media.ExifInterface(stream).getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION, 1)
+                } ?: 1
+            }.getOrDefault(1)
+            val matrix = android.graphics.Matrix()
+            when (orientation) {
+                2 -> matrix.setScale(-1f, 1f)
+                3 -> matrix.setRotate(180f)
+                4 -> matrix.setScale(1f, -1f)
+                5 -> { matrix.setRotate(90f); matrix.postScale(-1f, 1f) }
+                6 -> matrix.setRotate(90f)
+                7 -> { matrix.setRotate(-90f); matrix.postScale(-1f, 1f) }
+                8 -> matrix.setRotate(-90f)
             }
+            if (matrix.isIdentity) bitmap else Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true).also { if (it !== bitmap) bitmap.recycle() }
 
         } catch (_: Exception) {
 

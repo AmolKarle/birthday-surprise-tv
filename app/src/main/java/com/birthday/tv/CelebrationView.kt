@@ -279,6 +279,13 @@ class CelebrationView(
             text("Today is all about you ♡", 28f, rose)
         )
 
+        for (i in 0 until layout.childCount) {
+            if (i == 1) continue
+            val child = layout.getChildAt(i)
+            child.alpha = 0f
+            child.translationY = 45f
+            child.animate().alpha(1f).translationY(0f).setStartDelay(i * 220L).setDuration(1000L).start()
+        }
         title.scaleX = 0.7f
         title.scaleY = 0.7f
         title.alpha = 0f
@@ -297,6 +304,18 @@ class CelebrationView(
     }
 
     private fun nextScene() {
+        if (stopped) return
+        content.animate().cancel()
+        content.animate().alpha(0f).setDuration(300L).withEndAction {
+            if (!stopped) {
+                renderNextScene()
+                content.alpha = 0f
+                content.animate().alpha(1f).setDuration(450L).start()
+            }
+        }.start()
+    }
+
+    private fun renderNextScene() {
 
         if (stopped) return
 
@@ -357,7 +376,7 @@ class CelebrationView(
             LayoutParams(-1, -1)
         )
 
-        when (Random.nextInt(4)) {
+        when (Random.nextInt(7)) {
 
             0 -> fade(image)
 
@@ -385,6 +404,22 @@ class CelebrationView(
                     .start()
             }
 
+            3 -> {
+                image.translationY = 100f
+                image.rotation = -3f
+                image.alpha = 0f
+                image.animate().translationY(0f).rotation(0f).alpha(1f).setDuration(1100L).start()
+            }
+            4 -> {
+                image.scaleX = 1.12f
+                image.scaleY = 1.12f
+                image.animate().scaleX(1f).scaleY(1f).setDuration(scene.durationMs).start()
+            }
+            5 -> {
+                image.translationX = -140f
+                image.alpha = 0f
+                image.animate().translationX(0f).alpha(1f).setDuration(1000L).start()
+            }
             else -> {
 
                 image.scaleX = 0.85f
@@ -445,6 +480,18 @@ class CelebrationView(
 
         when (quote?.optString("animation")) {
 
+            "typewriter" -> {
+                val fullText = quoteText.text.toString()
+                val points = fullText.codePointCount(0, fullText.length)
+                quoteText.text = ""
+                val steps = minOf(points, 60).coerceAtLeast(1)
+                val interval = minOf(45L, (scene.durationMs / 2 / steps).coerceAtLeast(1L))
+                for (step in 1..steps) {
+                    handler.postDelayed({
+                        if (!stopped) quoteText.text = fullText.substring(0, fullText.offsetByCodePoints(0, points * step / steps))
+                    }, step * interval)
+                }
+            }
             "slideUp" -> {
 
                 quoteText.translationY = 80f
@@ -758,6 +805,7 @@ class CelebrationView(
     fun stop() {
 
         stopped = true
+        content.animate().cancel()
         clearExitPrompt()
 
         handler.removeCallbacksAndMessages(null)

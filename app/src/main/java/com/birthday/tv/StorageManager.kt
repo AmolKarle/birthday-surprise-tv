@@ -6,6 +6,8 @@ import android.content.res.AssetFileDescriptor
 import android.net.Uri
 import androidx.documentfile.provider.DocumentFile
 import java.io.InputStream
+import java.io.File
+import android.os.storage.StorageManager as AndroidStorageManager
 
 class StorageManager(context: Context) {
     private val appContext = context.applicationContext
@@ -28,10 +30,18 @@ class StorageManager(context: Context) {
         } catch (_: Exception) { false }
     }
     fun getUsbUri(): Uri? = prefs.getString(KEY_USB_URI, null)?.let { Uri.parse(it) }
+    fun usbVolumes(): List<File> {
+        val manager = appContext.getSystemService(AndroidStorageManager::class.java)
+        return manager.storageVolumes.filter { it.isRemovable && it.state == android.os.Environment.MEDIA_MOUNTED }.mapNotNull { it.directory }.filter { it.isDirectory }
+    }
+    fun saveDirectFolder(folder: File): Boolean {
+        if (!folder.isDirectory || !folder.canRead()) return false
+        return prefs.edit().putString(KEY_USB_URI, Uri.fromFile(folder).toString()).putString(KEY_SOURCE, SOURCE_USB).commit()
+    }
     fun getUsbRoot(): DocumentFile? {
         return try {
             val uri = getUsbUri() ?: return null
-            DocumentFile.fromTreeUri(appContext, uri)?.takeIf { it.exists() && it.isDirectory && it.canRead() }
+            (if (uri.scheme == "file") DocumentFile.fromFile(File(uri.path ?: return null)) else DocumentFile.fromTreeUri(appContext, uri))?.takeIf { it.exists() && it.isDirectory && it.canRead() }
         } catch (_: Exception) { null }
     }
     fun isUsbAccessible(): Boolean = getUsbRoot() != null
@@ -56,7 +66,7 @@ class StorageManager(context: Context) {
         return try {
             if (isUsbSelected()) {
                 val file = findUsbFile(path) ?: return null
-                appContext.contentResolver.openInputStream(file.uri)
+                if (file.uri.scheme == "file") File(file.uri.path!!).inputStream() else appContext.contentResolver.openInputStream(file.uri)
             } else appContext.assets.open(path)
         } catch (_: Exception) { null }
     }
@@ -64,7 +74,7 @@ class StorageManager(context: Context) {
         return try {
             if (isUsbSelected()) {
                 val file = findUsbFile(path) ?: return null
-                appContext.contentResolver.openAssetFileDescriptor(file.uri, "r")
+                if (file.uri.scheme == "file") AssetFileDescriptor(android.os.ParcelFileDescriptor.open(File(file.uri.path!!), android.os.ParcelFileDescriptor.MODE_READ_ONLY), 0, file.length()) else appContext.contentResolver.openAssetFileDescriptor(file.uri, "r")
             } else appContext.assets.openFd(path)
         } catch (_: Exception) { null }
     }

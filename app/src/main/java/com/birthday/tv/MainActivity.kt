@@ -257,6 +257,39 @@ class MainActivity : Activity() {
         right.addView(
             label("Your celebration", 23f, gold)
         )
+        val storage = StorageManager(this)
+        right.addView(label("Media source: " + storage.getFolderName(), 17f, gold))
+        button(right, "Select Pen Drive Folder") {
+            saveMessage()
+            try {
+                startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION or Intent.FLAG_GRANT_PREFIX_URI_PERMISSION)
+                }, 501)
+            } catch (_: Exception) {
+                toast("This TV has no compatible folder picker")
+            }
+        }
+        button(right, "Use Built-in Media") {
+            saveMessage()
+            storage.useBuiltInStorage()
+            recreate()
+        }
+        button(right, "Rescan Media") {
+            saveMessage()
+            recreate()
+        }
+        button(right, "Start Remote Monitoring") {
+            try {
+                startForegroundService(Intent(this, RemoteMonitorService::class.java))
+                toast("Remote monitoring requested")
+            } catch (e: Exception) {
+                toast(e.message ?: "Unable to start monitoring")
+            }
+        }
+        button(right, "Stop Remote Monitoring") {
+            stopService(Intent(this, RemoteMonitorService::class.java))
+            refreshStatus()
+        }
 
         right.addView(
             label(
@@ -382,6 +415,20 @@ class MainActivity : Activity() {
 
         updateLabels()
         refreshStatus()
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != 501 || resultCode != RESULT_OK) return
+        val uri = data?.data ?: return
+        val storage = StorageManager(this)
+        if (storage.saveUsbFolder(uri)) {
+            val errors = storage.validateStorage()
+            toast(if (errors.isEmpty()) "Pen drive folder selected" else errors.joinToString("\n"))
+            recreate()
+        } else {
+            toast("Unable to retain read access to selected folder")
+        }
     }
 
     private fun createPanel(): LinearLayout {
@@ -590,7 +637,8 @@ class MainActivity : Activity() {
                 (if (alarm) "Granted" else "Required")
 
         statusText.text =
-            ScheduleManager.getStatus(this)
+            ScheduleManager.getStatus(this) + "\nRemote monitoring: " +
+                (if (getSharedPreferences("birthday_remote", MODE_PRIVATE).getBoolean("monitor_running", false)) "Running" else "Stopped")
     }
 
     override fun onResume() {

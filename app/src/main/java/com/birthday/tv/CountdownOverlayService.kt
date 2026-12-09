@@ -111,21 +111,7 @@ class CountdownOverlayService : Service() {
             return START_NOT_STICKY
         }
 
-        val errors =
-            StorageManager(this).validateStorage()
-
-        if (errors.isNotEmpty()) {
-
-            ScheduleManager.markError(
-                this,
-                errors.joinToString("\n")
-            )
-
-            stopSelf()
-
-            return START_NOT_STICKY
-        }
-
+        // Media is optional during countdown; recheck at fullscreen start.
         removeCountdown()
         celebrationTarget = targetTime
         val total = intent?.getIntExtra("countdownSeconds", config.countdownSeconds) ?: config.countdownSeconds

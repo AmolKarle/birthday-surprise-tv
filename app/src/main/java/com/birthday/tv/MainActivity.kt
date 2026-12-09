@@ -261,12 +261,24 @@ class MainActivity : Activity() {
         right.addView(label("Media source: " + storage.getFolderName(), 17f, gold))
         button(right, "Select Pen Drive Folder") {
             saveMessage()
-            try {
-                startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
-                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION or Intent.FLAG_GRANT_PREFIX_URI_PERMISSION)
-                }, 501)
-            } catch (_: Exception) {
-                toast("This TV has no compatible folder picker")
+            if (Build.VERSION.SDK_INT >= 30) {
+                if (!android.os.Environment.isExternalStorageManager()) {
+                    try {
+                        startActivity(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:$packageName")))
+                    } catch (_: Exception) {
+                        try { startActivity(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)) }
+                        catch (_: Exception) { toast("All files access settings unavailable on this TV") }
+                    }
+                    toast("Grant All files access, then select the pen drive again")
+                } else {
+                    val roots = storage.usbVolumes()
+                    if (roots.isEmpty()) toast("No mounted removable storage found")
+                    else if (roots.size == 1) browseUsb(roots.first())
+                    else AlertDialog.Builder(this).setTitle("Select USB drive").setItems(roots.map { it.path }.toTypedArray()) { _, i -> browseUsb(roots[i]) }.show()
+                }
+            } else {
+                try { startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION), 501) }
+                catch (_: Exception) { toast("Folder picker unavailable") }
             }
         }
         button(right, "Use Built-in Media") {
@@ -429,6 +441,21 @@ class MainActivity : Activity() {
         } else {
             toast("Unable to retain read access to selected folder")
         }
+    }
+
+    private fun browseUsb(folder: java.io.File) {
+        val children = folder.listFiles()?.filter { it.isDirectory && it.canRead() }?.sortedBy { it.name } ?: emptyList()
+        AlertDialog.Builder(this).setTitle(folder.path)
+            .setItems((listOf("Use this folder") + children.map { it.name }).toTypedArray()) { _, index ->
+                if (index == 0) {
+                    val storage = StorageManager(this)
+                    if (storage.saveDirectFolder(folder)) {
+                        val errors = storage.validateStorage()
+                        toast(if (errors.isEmpty()) "USB folder selected" else errors.joinToString("\n"))
+                        recreate()
+                    } else toast("Cannot read this folder")
+                } else browseUsb(children[index - 1])
+            }.setNegativeButton("Cancel", null).show()
     }
 
     private fun createPanel(): LinearLayout {

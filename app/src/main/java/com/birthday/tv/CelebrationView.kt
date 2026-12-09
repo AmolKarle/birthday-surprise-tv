@@ -74,7 +74,7 @@ class CelebrationView(
 
     private val content = FrameLayout(context)
 
-    private val activeTheme = ThemeManager.getTheme("romantic_hearts")
+    private val activeTheme = ThemeManager.getTheme(config.selectedTheme)
     private val burgundy get() = activeTheme.gradient
     private val dark get() = activeTheme.background
     private val ivory get() = activeTheme.text
@@ -128,7 +128,7 @@ class CelebrationView(
         releaseVideo()
         content.removeAllViews()
         content.background = background()
-        content.addView(CinematicLightView(context), LayoutParams(-1, -1))
+        content.addView(CinematicLightView(context, activeTheme), LayoutParams(-1, -1))
     }
 
     private fun text(
@@ -379,7 +379,7 @@ class CelebrationView(
 
         val frame = FrameLayout(context).apply {
             background = GradientDrawable().apply {
-                setColor(Color.argb(100, 35, 12, 26))
+                setColor((activeTheme.background and 0x00FFFFFF) or (100 shl 24))
                 setStroke(2, gold)
                 cornerRadius = 12f
             }
@@ -702,14 +702,14 @@ class CelebrationView(
             film.removeAllViews()
             val strip = LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
-                setBackgroundColor(Color.rgb(35, 15, 28))
+                setBackgroundColor(activeTheme.gradient)
                 setPadding(8, 4, 8, 4)
             }
             fun sprockets(): LinearLayout = LinearLayout(context).apply {
                 gravity = Gravity.CENTER
                 repeat(20) {
                     addView(View(context).apply {
-                        setBackgroundColor(Color.rgb(225, 207, 175))
+                        setBackgroundColor(gold)
                     }, LinearLayout.LayoutParams(0, 9, 1f).apply {
                         setMargins(5, 4, 5, 4)
                     })
@@ -867,7 +867,7 @@ class CelebrationView(
         return true
     }
 
-    private class CinematicLightView(context: Context) : View(context) {
+    private class CinematicLightView(context: Context, private val theme: CelebrationTheme) : View(context) {
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         override fun onDraw(canvas: Canvas) {
             super.onDraw(canvas)
@@ -875,10 +875,10 @@ class CelebrationView(
             val w = width.toFloat()
             val h = height.toFloat()
             paint.shader = RadialGradient(w * 0.22f, h * 0.18f, w * 0.65f,
-                intArrayOf(Color.argb(70, 218, 145, 130), Color.TRANSPARENT), null, Shader.TileMode.CLAMP)
+                intArrayOf((theme.secondary and 0x00FFFFFF) or (70 shl 24), Color.TRANSPARENT), null, Shader.TileMode.CLAMP)
             canvas.drawRect(0f, 0f, w, h, paint)
             paint.shader = RadialGradient(w * 0.5f, h * 0.5f, w * 0.62f,
-                intArrayOf(Color.TRANSPARENT, Color.argb(125, 10, 3, 12)), floatArrayOf(0.45f, 1f), Shader.TileMode.CLAMP)
+                intArrayOf(Color.TRANSPARENT, (theme.background and 0x00FFFFFF) or (125 shl 24)), floatArrayOf(0.45f, 1f), Shader.TileMode.CLAMP)
             canvas.drawRect(0f, 0f, w, h, paint)
             paint.shader = null
         }

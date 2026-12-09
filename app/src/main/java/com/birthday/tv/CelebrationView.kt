@@ -34,6 +34,9 @@ class CelebrationView(
 
     private var sceneIndex = 0
     private var stopped = false
+    private var exitDeadline = 0L
+    private var exitPrompt: TextView? = null
+    private val dismissExitPrompt = Runnable { clearExitPrompt() }
 
     private var videoPlayer: MediaPlayer? = null
 
@@ -708,6 +711,7 @@ class CelebrationView(
     fun stop() {
 
         stopped = true
+        clearExitPrompt()
 
         handler.removeCallbacksAndMessages(null)
 
@@ -717,20 +721,39 @@ class CelebrationView(
         content.removeAllViews()
     }
 
+    private fun clearExitPrompt() {
+        handler.removeCallbacks(dismissExitPrompt)
+        exitPrompt?.let { removeView(it) }
+        exitPrompt = null
+        exitDeadline = 0L
+    }
+
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-
-        if (
-            event.keyCode == KeyEvent.KEYCODE_BACK &&
-            event.action == KeyEvent.ACTION_UP
-        ) {
-
-            stop()
-            onFinished()
-
-            return true
+        if (event.keyCode != KeyEvent.KEYCODE_BACK) return super.dispatchKeyEvent(event)
+        if (event.action == KeyEvent.ACTION_UP && !event.isCanceled && !stopped) {
+            val now = android.os.SystemClock.elapsedRealtime()
+            if (exitPrompt != null && now < exitDeadline) {
+                stop()
+                onFinished()
+            } else {
+                clearExitPrompt()
+                exitDeadline = now + 5000L
+                val prompt = text("Press Back again to exit the celebration", 20f, Color.WHITE).apply {
+                    background = GradientDrawable().apply {
+                        setColor(Color.parseColor("#E6291521"))
+                        cornerRadius = 16f * resources.displayMetrics.density
+                    }
+                    isFocusable = false
+                    isClickable = false
+                }
+                exitPrompt = prompt
+                addView(prompt, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
+                    bottomMargin = (32 * resources.displayMetrics.density).toInt()
+                })
+                handler.postDelayed(dismissExitPrompt, 5000L)
+            }
         }
-
-        return super.dispatchKeyEvent(event)
+        return true
     }
 
     private class ParticleView(

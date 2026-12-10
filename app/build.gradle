@@ -38,7 +38,7 @@ android {
             'aac',
             'wav',
             'ogg',
-            'webm'
+            'webm', 'mov'
         ]
     }
 }

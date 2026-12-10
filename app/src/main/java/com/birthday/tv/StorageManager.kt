@@ -83,7 +83,7 @@ class StorageManager(context: Context) {
     } catch (_: Exception) { null }
     fun validateStorage(): List<String> {
         if (listFiles("photos", setOf("jpg","jpeg","png","webp")).isEmpty() &&
-            listFiles("videos", setOf("mp4","m4v","webm")).isEmpty()) return listOf("No supported photos or videos found.")
+            listFiles("videos", setOf("mp4","m4v","webm","mov")).isEmpty()) return listOf("No supported photos or videos found.")
         return emptyList()
     }
 }

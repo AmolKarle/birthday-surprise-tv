@@ -163,10 +163,14 @@ class CelebrationConfig(
             null
         }
 
-        onlineQuotes?.takeIf {
+        val usbQuotes = if (storage.isUsbSelected() && storage.isUsbAccessible())
+            parse(storage.readText("quotes.json"))?.takeIf { it.optJSONArray("quotes") != null }
+        else null
+
+        usbQuotes ?: onlineQuotes?.takeIf {
             it.optJSONArray("quotes") != null
         }
-            ?: parse(storage.readText(path))
+            ?: parse(storage.readText(path))?.takeIf { it.optJSONArray("quotes") != null }
             ?: loadBuiltIn(path)
     }
 

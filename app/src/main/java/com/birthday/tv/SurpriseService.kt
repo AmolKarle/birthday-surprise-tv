@@ -123,6 +123,7 @@ class SurpriseService : Service() {
                     this
                 )
 
+                removeCelebrationWindow()
                 stopSelf()
             }
 
@@ -175,15 +176,14 @@ class SurpriseService : Service() {
         return START_NOT_STICKY
     }
 
-    override fun onDestroy() {
-
+    private fun removeCelebrationWindow() {
         celebrationView?.let { view ->
 
             view.stop()
 
             try {
 
-                windowManager.removeView(view)
+                windowManager.removeViewImmediate(view)
 
             } catch (_: Exception) {
             }
@@ -191,6 +191,10 @@ class SurpriseService : Service() {
 
         celebrationView = null
 
+    }
+
+    override fun onDestroy() {
+        removeCelebrationWindow()
         super.onDestroy()
     }
 }

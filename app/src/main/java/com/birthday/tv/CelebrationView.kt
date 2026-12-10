@@ -542,11 +542,6 @@ class CelebrationView(
 
         val texture = TextureView(context)
 
-        content.addView(
-            texture,
-            LayoutParams(-1, -1, Gravity.CENTER)
-        )
-
         var finished = false
         var prepared = false
         var surface: Surface? = null
@@ -634,14 +629,16 @@ class CelebrationView(
                             finishClip()
                         }
 
-                        player.setOnErrorListener { _, _, _ ->
+                        player.setOnErrorListener { _, what, extra ->
+                            android.util.Log.w("BirthdayVideo", "Playback failed: ${scene.path} ($what/$extra)")
                             finishClip()
                             true
                         }
 
                         player.prepareAsync()
 
-                    } catch (_: Exception) {
+                    } catch (e: Exception) {
+                        android.util.Log.w("BirthdayVideo", "Cannot play ${scene.path}", e)
                         finishClip()
                     }
                 }
@@ -667,14 +664,13 @@ class CelebrationView(
                 }
             }
 
+        content.addView(texture, LayoutParams(-1, -1, Gravity.CENTER))
         handler.postDelayed({
-
-            if (!finished && !stopped) {
-
-                if (!prepared) finishClip()
+            if (!finished && !stopped && !prepared) {
+                android.util.Log.w("BirthdayVideo", "Preparation timeout: ${scene.path}")
+                finishClip()
             }
-
-        }, 8000)
+        }, 30000)
     }
 
     private fun showFinale() {
@@ -818,7 +814,9 @@ class CelebrationView(
 
     fun stop() {
 
+        if (stopped) return
         stopped = true
+        visibility = View.GONE
         content.animate().cancel()
         clearExitPrompt()
 

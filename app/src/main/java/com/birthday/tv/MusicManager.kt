@@ -27,6 +27,8 @@ class MusicManager(
     private var index = 0
 
     private var generation = 0
+    private var slotMs = 0L
+    private val advance = Runnable { playNext() }
 
     private var currentVolume =
         config.musicVolume
@@ -88,13 +90,13 @@ class MusicManager(
         playCountdown()
     }
 
-    fun playPlaylist() {
+    fun playPlaylist(showDurationMs: Long = 0L) {
 
         stop()
 
         if (!enabled) return
 
-        val countdown = countdownTrack()
+        val countdown = media.music.firstOrNull { it.substringAfterLast("/").equals(config.music.optString("countdownTrack", "countdown.mp3"), true) }
 
         val tracks = if (
             config.music.optBoolean(
@@ -135,8 +137,8 @@ class MusicManager(
         playNext()
     }
 
-    fun startPlaylist() {
-        playPlaylist()
+    fun startPlaylist(showDurationMs: Long = 0L) {
+        playPlaylist(showDurationMs)
     }
 
     private fun playNext(
@@ -169,7 +171,7 @@ class MusicManager(
 
         playTrack(
             path,
-            false,
+            slotMs > 0L,
             onComplete = {
                 playNext()
             },
@@ -246,6 +248,7 @@ class MusicManager(
                     )
 
                     mp.start()
+                    if (slotMs > 0L) handler.postDelayed(advance, slotMs)
                 }
             }
 
@@ -334,6 +337,7 @@ class MusicManager(
 
     private fun releasePlayer() {
 
+        handler.removeCallbacks(advance)
         generation++
 
         val oldPlayer = player

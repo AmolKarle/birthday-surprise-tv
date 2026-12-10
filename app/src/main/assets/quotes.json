@@ -7,111 +7,66 @@
   "quotes": [
     {
       "id": 1,
-      "text": "Every love story is beautiful, but the one we are writing together is my favourite.",
-      "subtitle": "Our Beautiful Journey",
+      "text": "Every love story is beautiful, but the one we are writing together is my favourite.❤️",
+      "subtitle": "Our Beautiful Partnership❤️",
       "language": "en",
       "animation": "fade",
       "theme": "burgundy",
-      "durationSeconds": 7
+      "durationSeconds": 5
     },
     {
       "id": 2,
-      "text": "तुझ्या चेहऱ्यावरचं हसू हेच माझ्या आयुष्यातलं सर्वात सुंदर दृश्य आहे.",
-      "subtitle": "तुझं हसू, माझं सुख",
-      "language": "mr",
-      "animation": "typewriter",
-      "theme": "ivory",
-      "durationSeconds": 8
-    },
-    {
-      "id": 3,
-      "text": "Of all the places we have travelled, my favourite destination is still wherever you are.",
+      "text": "Of all the places we have travelled, my favourite destination is still wherever you are.❤️",
       "subtitle": "Our Adventures",
       "language": "en",
       "animation": "slideUp",
       "theme": "rose",
-      "durationSeconds": 7
+      "durationSeconds": 5
     },
     {
-      "id": 4,
-      "text": "प्रवास कितीही लांब असला तरी तुझी साथ असेल, तर प्रत्येक वाट सुंदर वाटते.",
-      "subtitle": "आपला सुंदर प्रवास",
-      "language": "mr",
-      "animation": "floatingHearts",
-      "theme": "burgundy",
-      "durationSeconds": 8
-    },
-    {
-      "id": 5,
-      "text": "You are my favourite notification, my happiest memory and my most beautiful tomorrow.",
+      "id": 3,
+      "text": "You are my favourite notification, my happiest memory and my most beautiful tomorrow.🎂",
       "subtitle": "My Favourite Person",
       "language": "en",
       "animation": "zoomIn",
       "theme": "ivory",
-      "durationSeconds": 7
+      "durationSeconds": 5
     },
     {
-      "id": 6,
-      "text": "तुझ्यासोबतचे साधे क्षणसुद्धा माझ्यासाठी खास आठवणी बनतात.",
-      "subtitle": "आपल्या गोड आठवणी",
-      "language": "mr",
-      "animation": "fade",
-      "theme": "rose",
-      "durationSeconds": 8
-    },
-    {
-      "id": 7,
-      "text": "If life gave me a thousand chances to choose, I would choose you every single time.",
-      "subtitle": "Always You",
-      "language": "en",
-      "animation": "goldenParticles",
-      "theme": "burgundy",
-      "durationSeconds": 7
-    },
-    {
-      "id": 8,
-      "text": "माझ्या प्रत्येक स्वप्नात, प्रत्येक आनंदात आणि प्रत्येक उद्यात मला फक्त तुझी साथ हवी आहे.",
-      "subtitle": "कायम तुझ्यासोबत",
-      "language": "mr",
-      "animation": "typewriter",
-      "theme": "ivory",
-      "durationSeconds": 8
-    },
-    {
-      "id": 9,
-      "text": "We may not have a perfect life, but together we make imperfect moments unforgettable.",
+      "id": 4,
+      "text": "We may not have a perfect life, but together we make imperfect moments unforgettable.💞♾️",
       "subtitle": "Better Together",
       "language": "en",
       "animation": "slideUp",
       "theme": "rose",
-      "durationSeconds": 7
+      "durationSeconds": 5
     },
     {
-      "id": 10,
-      "text": "आयुष्याच्या प्रत्येक वळणावर तुझा हात माझ्या हातात असावा, एवढीच माझी इच्छा आहे.",
+      "id": 5,
+      "text": "आयुष्याच्या प्रत्येक वळणावर तुझा हात माझ्या हातात असावा, एवढीच माझी इच्छा आहे.💞",
       "subtitle": "जन्मोजन्मीची साथ",
       "language": "mr",
       "animation": "floatingHearts",
       "theme": "burgundy",
-      "durationSeconds": 8
+      "durationSeconds": 5
     },
     {
-      "id": 11,
-      "text": "Thank you for being the reason behind so many of my smiles.",
-      "subtitle": "With All My Love",
-      "language": "en",
-      "animation": "zoomIn",
-      "theme": "ivory",
-      "durationSeconds": 7
-    },
-    {
-      "id": 12,
-      "text": "तुझ्या आयुष्यातील प्रत्येक दिवस आनंदाने भरलेला असो. वाढदिवसाच्या खूप खूप शुभेच्छा, माझ्या प्रिये!",
-      "subtitle": "Happy Birthday My Love",
+      "id": 6,
+      "text": "तुझ्या आयुष्यातील प्रत्येक दिवस आनंदाने भरलेला असो. वाढदिवसाच्या खूप खूप शुभेच्छा, माझ्या प्रिये!♾️❤️🎂",
+      "subtitle": "Happy Birthday My Love! ❤️",
       "language": "mr",
       "animation": "goldenParticles",
       "theme": "burgundy",
       "durationSeconds": 10
+    },
+    {
+      "id": 7,
+      "text": "This past year brought some really hard days for you, and I know there were moments when I didn’t fully understand what you were going through. I want you to know that when you need to talk, I’ll listen, and when you don’t have the words, I’ll sit beside you. ❤️ Whatever comes our way, we’ll face it together. Some days I’ll lean on you, some days you’ll lean on me, and when we’re both tired, we’ll take a breath and figure out the next step together. 🤍 I’m looking forward to everything we’ll get to do in the year ahead. There are still so many places to explore, spontaneous road trips to take, and little roadside chai stops that somehow become our favourite memories. I hope this year gives you more reasons to laugh, more time for the things you love, and plenty of moments when you feel how deeply you’re loved. Happy birthday, my love. I’m right here with you, and I can’t wait to see where we go next. ❤️",
+      "subtitle": "Happy Birthday My Love! ❤️",
+      "language": "mr",
+      "animation": "floatingHearts",
+      "theme": "burgundy",
+      "durationSeconds": 120
     }
   ]
 }

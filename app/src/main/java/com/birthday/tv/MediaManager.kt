@@ -72,7 +72,8 @@ class MediaManager(
         setOf(
             "mp4",
             "m4v",
-            "webm"
+            "webm",
+            "mov"
         ),
 
         config.videos.optBoolean(

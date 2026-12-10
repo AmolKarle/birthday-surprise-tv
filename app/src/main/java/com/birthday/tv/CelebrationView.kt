@@ -260,7 +260,11 @@ class CelebrationView(
         if (stopped) return
 
         clearScene()
-        music.startPlaylist()
+        val duration = scenes.sumOf { scene ->
+            if (scene.type == SceneType.VIDEO) mediaReader.getVideoDuration(scene.path)?.takeIf { it > 0L } ?: scene.durationMs
+            else scene.durationMs
+        } + config.openingSeconds * 1000L + maxOf(config.finaleSeconds * 1000L, ((media.photos.size + 3) / 4) * 4500L + 4000L) + scenes.size * 300L
+        music.startPlaylist(duration)
 
         addParticles()
 
@@ -538,7 +542,7 @@ class CelebrationView(
 
     private fun showVideo(scene: CelebrationScene) {
 
-        music.lowerForVideo()
+        if (config.videos.optBoolean("originalAudio", true)) music.lowerForVideo() else music.restoreVolume()
 
         val texture = TextureView(context)
 
